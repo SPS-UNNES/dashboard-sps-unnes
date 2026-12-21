@@ -1131,11 +1131,11 @@
     // ------------------------------------------------------------------------
     // PETA LEAFLET: INDONESIA & DUNIA
     // ------------------------------------------------------------------------
-    function initMaps() {
+   function initMaps() {
       if (!indoMap) {
         indoMap = L.map("mapIndonesia", { scrollWheelZoom: false }).setView([-2.4, 118], 5);
-        L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
-          attribution: "&copy; OpenStreetMap &copy; CARTO",
+        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
           maxZoom: 12
         }).addTo(indoMap);
         indoLayer = L.layerGroup().addTo(indoMap);
@@ -1143,8 +1143,8 @@
 
       if (!worldMap) {
         worldMap = L.map("mapWorld", { scrollWheelZoom: false, worldCopyJump: true }).setView([18, 52], 2);
-        L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
-          attribution: "&copy; OpenStreetMap &copy; CARTO",
+        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
           maxZoom: 8
         }).addTo(worldMap);
         worldLayer = L.layerGroup().addTo(worldMap);
