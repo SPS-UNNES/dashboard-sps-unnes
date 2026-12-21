@@ -16,6 +16,10 @@
       color: #ffffff;
       border-color: #1e3a8a;
     }
+    .legend-pill.is-hidden {
+      opacity: 0.45;
+      text-decoration: line-through;
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 p-4 sm:p-6">
@@ -137,7 +141,21 @@
               <option value="all">Semua Prodi</option>
             </select>
           </div>
-          <div class="max-h-[420px] overflow-y-auto pr-1">
+
+          <!-- LEGENDA TETAP & INTERAKTIF (TIDAK IKUT TER-SCROLL) -->
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 pb-2.5 mb-1 border-b border-slate-100 text-xs text-slate-600 select-none">
+            <button type="button" id="legBtn0" onclick="toggleLamaDataset(0)" aria-pressed="true" class="legend-pill inline-flex items-center gap-1.5 hover:text-slate-900 transition cursor-pointer" title="Klik untuk menampilkan atau menyembunyikan seri Lama Studi">
+              <span class="w-3 h-3 rounded-sm bg-[#1e3a8a] shrink-0"></span>
+              <span class="font-medium">Lama Studi (Smt)</span>
+            </button>
+            <button type="button" id="legBtn1" onclick="toggleLamaDataset(1)" aria-pressed="true" class="legend-pill inline-flex items-center gap-1.5 hover:text-slate-900 transition cursor-pointer" title="Klik untuk menampilkan atau menyembunyikan seri Lama TA">
+              <span class="w-3 h-3 rounded-sm bg-[#f59e0b] shrink-0"></span>
+              <span class="font-medium">Lama TA (Smt)</span>
+            </button>
+            <span class="text-[10px] text-slate-400 sm:ml-auto">Klik legenda untuk filter seri</span>
+          </div>
+
+          <div class="max-h-[380px] overflow-y-auto pr-1">
             <div id="chartLamaWrap" style="height: 360px;">
               <canvas id="chartLamaProdi"></canvas>
             </div>
@@ -152,7 +170,7 @@
             </div>
             <span id="badgeChartTahun" class="text-[10px] font-semibold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full whitespace-nowrap">Gabungan S2 &amp; S3</span>
           </div>
-          <div class="h-80 lg:h-[380px]"><canvas id="chartLulusanTahun"></canvas></div>
+          <div class="h-80 lg:h-[410px]"><canvas id="chartLulusanTahun"></canvas></div>
         </div>
       </div>
 
@@ -258,6 +276,7 @@
     let loadSeq = 0;
     const CHARTS = {};
     let sortState = { key: "jumlah", dir: "desc" };
+    const lamaSeriesHidden = [false, false];
 
     // Plugin Chart.js untuk label angka di ujung batang horizontal (mendukung banyak dataset)
     const groupedBarValueLabelPlugin = {
@@ -272,7 +291,7 @@
 
         chart.data.datasets.forEach((dataset, dsIndex) => {
           const meta = chart.getDatasetMeta(dsIndex);
-          if (!meta || meta.hidden || !Array.isArray(meta.data)) return;
+          if (!meta || !chart.isDatasetVisible(dsIndex) || !Array.isArray(meta.data)) return;
 
           meta.data.forEach((bar, index) => {
             const val = Number(dataset.data[index]);
@@ -291,6 +310,25 @@
       if (CHARTS[id]) CHARTS[id].destroy();
       const ctx = document.getElementById(id).getContext("2d");
       CHARTS[id] = new Chart(ctx, config);
+    }
+
+    function syncLamaLegendUI() {
+      [0, 1].forEach(i => {
+        const btn = document.getElementById("legBtn" + i);
+        if (!btn) return;
+        btn.classList.toggle("is-hidden", lamaSeriesHidden[i]);
+        btn.setAttribute("aria-pressed", String(!lamaSeriesHidden[i]));
+      });
+    }
+
+    function toggleLamaDataset(dsIdx) {
+      lamaSeriesHidden[dsIdx] = !lamaSeriesHidden[dsIdx];
+      syncLamaLegendUI();
+      const chart = CHARTS["chartLamaProdi"];
+      if (chart) {
+        chart.setDatasetVisibility(dsIdx, !lamaSeriesHidden[dsIdx]);
+        chart.update();
+      }
     }
 
     function round2(n) {
@@ -867,22 +905,34 @@
       const wrap = document.getElementById("chartLamaWrap");
       wrap.style.height = list.length > 0 ? Math.max(360, list.length * 38) + "px" : "220px";
 
+      syncLamaLegendUI();
+
       makeChart("chartLamaProdi", {
         type: "bar",
         data: {
           labels: list.map(p => `${p.prodi} (${p.jenjang})`),
           datasets: [
-            { label: "Lama Studi (Smt)", data: list.map(p => Number(p.rerataLamaStudiSmt) || 0), backgroundColor: "#1e3a8a" },
-            { label: "Lama TA (Smt)", data: list.map(p => Number(p.rerataLamaTaSmt) || 0), backgroundColor: "#f59e0b" }
+            {
+              label: "Lama Studi (Smt)",
+              data: list.map(p => Number(p.rerataLamaStudiSmt) || 0),
+              backgroundColor: "#1e3a8a",
+              hidden: lamaSeriesHidden[0]
+            },
+            {
+              label: "Lama TA (Smt)",
+              data: list.map(p => Number(p.rerataLamaTaSmt) || 0),
+              backgroundColor: "#f59e0b",
+              hidden: lamaSeriesHidden[1]
+            }
           ]
         },
         options: {
           indexAxis: "y",
           responsive: true,
           maintainAspectRatio: false,
-          layout: { padding: { right: 48 } },
+          layout: { padding: { right: 48, bottom: 8 } },
           plugins: {
-            legend: { position: "bottom" },
+            legend: { display: false },
             tooltip: {
               callbacks: {
                 label: (ctx) => `${ctx.dataset.label}: ${fmtSmt(ctx.parsed.x, true)}`,
@@ -895,7 +945,7 @@
             }
           },
           scales: {
-            x: { beginAtZero: true, grace: "10%" }
+            x: { position: "top", beginAtZero: true, grace: "10%" }
           }
         },
         plugins: [groupedBarValueLabelPlugin]
