@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Animo Pendaftar — SPS UNNES</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="config.js"></script>
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 p-4 sm:p-6">
+
+  <div class="max-w-7xl mx-auto space-y-6">
+    <!-- BAR FILTER & EKSPOR -->
+    <div class="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="font-bold text-base sm:text-lg text-slate-800">Animo Pendaftar &amp; Seleksi Mahasiswa Baru</h2>
+        <p id="lastUpdated" class="text-xs text-slate-500 mt-0.5">Memuat pembaruan data...</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="filterJenjang" onchange="renderAll()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm bg-white">
+          <option value="ALL">Semua Jenjang (S2 &amp; S3)</option>
+          <option value="S2">Hanya S2</option>
+          <option value="S3">Hanya S3</option>
+        </select>
+        <select id="filterTahun" onchange="renderAll()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm bg-white"></select>
+        <button onclick="exportAnimoCSV()" class="bg-emerald-700 hover:bg-emerald-600 text-white text-xs sm:text-sm font-medium px-3.5 py-1.5 rounded-lg transition">
+          Ekspor CSV
+        </button>
+      </div>
+    </div>
+
+    <!-- LOADING -->
+    <div id="loadingBox" class="bg-white rounded-xl border border-slate-200 p-10 text-center shadow-sm">
+      <div class="inline-block w-8 h-8 border-4 border-blue-900 border-t-transparent rounded-full animate-spin mb-3"></div>
+      <p class="text-slate-600 font-medium">Mengambil data Animo Pendaftar...</p>
+    </div>
+
+    <!-- ERROR -->
+    <div id="errorBox" class="hidden bg-rose-50 border border-rose-200 text-rose-800 rounded-xl p-6">
+      <h2 class="font-bold text-base mb-1">Gagal Memuat Data Animo</h2>
+      <p id="errorMessage" class="text-sm"></p>
+      <button onclick="loadData()" class="mt-3 text-xs bg-rose-700 text-white px-4 py-2 rounded-lg hover:bg-rose-600">
+        Coba Lagi
+      </button>
+    </div>
+
+    <!-- KONTEN UTAMA -->
+    <div id="contentBox" class="hidden space-y-6">
+      <!-- KPI RINGKAS SESUAI FILTER -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <p class="text-xs font-semibold uppercase text-slate-400">Total Pendaftar (<span class="lblFilter">-</span>)</p>
+          <p id="kpiPendaftar" class="text-2xl font-bold text-blue-950 mt-1">-</p>
+        </div>
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <p class="text-xs font-semibold uppercase text-slate-400">Lolos Seleksi</p>
+          <p id="kpiLolos" class="text-2xl font-bold text-blue-600 mt-1">-</p>
+          <p id="kpiRasioLolos" class="text-xs text-slate-500 mt-1">-</p>
+        </div>
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <p class="text-xs font-semibold uppercase text-slate-400">Registrasi Mahasiswa Baru</p>
+          <p id="kpiMhs" class="text-2xl font-bold text-amber-600 mt-1">-</p>
+          <p id="kpiRasioReg" class="text-xs text-slate-500 mt-1">-</p>
+        </div>
+      </div>
+
+      <!-- 2 GRAFIK -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <h3 class="font-bold text-slate-800 mb-3">Perbandingan per Program Studi (<span id="lblTahunProdi">-</span>)</h3>
+          <div class="h-80"><canvas id="chartProdi"></canvas></div>
+        </div>
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <h3 class="font-bold text-slate-800 mb-3">Tren Tahunan (<span id="lblJenjangTren">-</span>)</h3>
+          <div class="h-80"><canvas id="chartTren"></canvas></div>
+        </div>
+      </div>
+
+      <!-- TABEL DETAIL PER PRODI -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+          <h3 class="font-bold text-slate-800">Rincian Animo per Program Studi</h3>
+          <span id="lblCountProdi" class="text-xs text-slate-500"></span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-100 text-slate-600 text-xs uppercase">
+              <tr>
+                <th class="px-4 py-3">Kode</th>
+                <th class="px-4 py-3">Program Studi</th>
+                <th class="px-4 py-3">Jenjang</th>
+                <th class="px-4 py-3 text-right">Pendaftar</th>
+                <th class="px-4 py-3 text-right">Lolos Seleksi</th>
+                <th class="px-4 py-3 text-right">Jml MHS</th>
+                <th class="px-4 py-3 text-right">Rasio Lolos</th>
+                <th class="px-4 py-3 text-right">Rasio Registrasi</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyAnimo" class="divide-y divide-slate-100"></tbody>
+            <tfoot id="tfootAnimo" class="bg-slate-50 font-bold text-slate-800 border-t border-slate-200"></tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let DATA = null;
+    const CHARTS = {};
+
+    document.addEventListener("DOMContentLoaded", loadData);
+
+    function makeChart(id, config) {
+      if (CHARTS[id]) CHARTS[id].destroy();
+      const ctx = document.getElementById(id).getContext("2d");
+      CHARTS[id] = new Chart(ctx, config);
+    }
+
+    async function loadData() {
+      document.getElementById("loadingBox").classList.remove("hidden");
+      document.getElementById("errorBox").classList.add("hidden");
+      document.getElementById("contentBox").classList.add("hidden");
+
+      try {
+        const res = await SPS.fetchModul("animo");
+        DATA = res.data;
+        document.getElementById("lastUpdated").textContent = "Pembaruan data: " + (res.generatedAt || "-");
+
+        const years = DATA.tahunTersedia || [];
+        const selTahun = document.getElementById("filterTahun");
+        selTahun.innerHTML = years.map(y => `<option value="${SPS.escapeHtml(y)}">Tahun ${SPS.escapeHtml(y)}</option>`).join("");
+        if (years.length > 0) selTahun.value = years[years.length - 1];
+
+        renderAll();
+        document.getElementById("loadingBox").classList.add("hidden");
+        document.getElementById("contentBox").classList.remove("hidden");
+      } catch (err) {
+        document.getElementById("loadingBox").classList.add("hidden");
+        document.getElementById("errorMessage").textContent = err.message;
+        document.getElementById("errorBox").classList.remove("hidden");
+      }
+    }
+
+    function getFilteredList() {
+      const jenjang = document.getElementById("filterJenjang").value;
+      return (DATA.perProdi || []).filter(r => jenjang === "ALL" || r.jenjang === jenjang);
+    }
+
+    function renderAll() {
+      if (!DATA) return;
+      const jenjang = document.getElementById("filterJenjang").value;
+      const tahun = document.getElementById("filterTahun").value;
+      const list = getFilteredList();
+      const years = DATA.tahunTersedia || [];
+
+      const jenjangLabel = jenjang === "ALL" ? "S2 & S3" : jenjang;
+      document.querySelectorAll(".lblFilter").forEach(el => el.textContent = `${tahun} • ${jenjangLabel}`);
+      document.getElementById("lblTahunProdi").textContent = `${tahun} • ${jenjangLabel}`;
+      document.getElementById("lblJenjangTren").textContent = jenjangLabel;
+      document.getElementById("lblCountProdi").textContent = `${list.length} program studi`;
+
+      // Hitung total KPI tahun terpilih
+      let totPend = 0, totLolos = 0, totMhs = 0;
+      list.forEach(r => {
+        const d = r.perTahun[tahun] || { pendaftar: 0, lolos: 0, mhs: 0 };
+        totPend += d.pendaftar;
+        totLolos += d.lolos;
+        totMhs += d.mhs;
+      });
+
+      const pctLolos = totPend > 0 ? ((totLolos / totPend) * 100).toFixed(1) + "%" : "-";
+      const pctReg = totLolos > 0 ? ((totMhs / totLolos) * 100).toFixed(1) + "%" : "-";
+
+      document.getElementById("kpiPendaftar").textContent = SPS.fmtNum(totPend);
+      document.getElementById("kpiLolos").textContent = SPS.fmtNum(totLolos);
+      document.getElementById("kpiRasioLolos").textContent = `Rasio kelolosan: ${pctLolos} dari pendaftar`;
+      document.getElementById("kpiMhs").textContent = SPS.fmtNum(totMhs);
+      document.getElementById("kpiRasioReg").textContent = `Rasio daftar ulang: ${pctReg} dari lolos seleksi`;
+
+      // Grafik 1: Per Prodi
+      makeChart("chartProdi", {
+        type: "bar",
+        data: {
+          labels: list.map(r => `${r.prodi} (${r.jenjang})`),
+          datasets: [
+            { label: "Pendaftar", data: list.map(r => r.perTahun[tahun]?.pendaftar || 0), backgroundColor: "#1e3a8a" },
+            { label: "Lolos Seleksi", data: list.map(r => r.perTahun[tahun]?.lolos || 0), backgroundColor: "#3b82f6" },
+            { label: "Jml MHS", data: list.map(r => r.perTahun[tahun]?.mhs || 0), backgroundColor: "#f59e0b" }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } } }
+      });
+
+      // Grafik 2: Tren Tahunan dinamis sesuai filter jenjang
+      const trenPend = [], trenLolos = [], trenMhs = [];
+      years.forEach(y => {
+        let p = 0, l = 0, m = 0;
+        list.forEach(r => {
+          const d = r.perTahun[y];
+          if (!d) return;
+          p += d.pendaftar;
+          l += d.lolos;
+          m += d.mhs;
+        });
+        trenPend.push(p);
+        trenLolos.push(l);
+        trenMhs.push(m);
+      });
+
+      makeChart("chartTren", {
+        type: "line",
+        data: {
+          labels: years,
+          datasets: [
+            { label: "Pendaftar", data: trenPend, borderColor: "#1e3a8a", backgroundColor: "#1e3a8a", tension: 0.25 },
+            { label: "Lolos Seleksi", data: trenLolos, borderColor: "#3b82f6", backgroundColor: "#3b82f6", tension: 0.25 },
+            { label: "Jml MHS", data: trenMhs, borderColor: "#f59e0b", backgroundColor: "#f59e0b", tension: 0.25 }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } } }
+      });
+
+      // Tabel
+      document.getElementById("tbodyAnimo").innerHTML = list.map(r => {
+        const d = r.perTahun[tahun] || { pendaftar: 0, lolos: 0, mhs: 0 };
+        const rasioLolos = d.pendaftar > 0 ? ((d.lolos / d.pendaftar) * 100).toFixed(1) + "%" : "-";
+        const rasioReg = d.lolos > 0 ? ((d.mhs / d.lolos) * 100).toFixed(1) + "%" : "-";
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-4 py-2.5 font-mono text-xs">${SPS.escapeHtml(r.kode)}</td>
+            <td class="px-4 py-2.5 font-medium">${SPS.escapeHtml(r.prodi)}</td>
+            <td class="px-4 py-2.5">
+              <span class="px-2 py-0.5 text-xs rounded-full ${r.jenjang === "S3" ? "bg-amber-100 text-amber-800" : "bg-blue-100 text-blue-800"}">
+                ${SPS.escapeHtml(r.jenjang)}
+              </span>
+            </td>
+            <td class="px-4 py-2.5 text-right">${SPS.fmtNum(d.pendaftar)}</td>
+            <td class="px-4 py-2.5 text-right">${SPS.fmtNum(d.lolos)}</td>
+            <td class="px-4 py-2.5 text-right font-semibold">${SPS.fmtNum(d.mhs)}</td>
+            <td class="px-4 py-2.5 text-right text-slate-600">${rasioLolos}</td>
+            <td class="px-4 py-2.5 text-right text-slate-600">${rasioReg}</td>
+          </tr>
+        `;
+      }).join("");
+
+      document.getElementById("tfootAnimo").innerHTML = `
+        <tr>
+          <td colspan="3" class="px-4 py-3">TOTAL (${SPS.escapeHtml(tahun)} • ${SPS.escapeHtml(jenjangLabel)})</td>
+          <td class="px-4 py-3 text-right">${SPS.fmtNum(totPend)}</td>
+          <td class="px-4 py-3 text-right">${SPS.fmtNum(totLolos)}</td>
+          <td class="px-4 py-3 text-right">${SPS.fmtNum(totMhs)}</td>
+          <td class="px-4 py-3 text-right">${pctLolos}</td>
+          <td class="px-4 py-3 text-right">${pctReg}</td>
+        </tr>
+      `;
+    }
+
+    function exportAnimoCSV() {
+      if (!DATA) return;
+      const jenjang = document.getElementById("filterJenjang").value;
+      const tahun = document.getElementById("filterTahun").value;
+      const list = getFilteredList();
+
+      const headers = ["Kode", "Program Studi", "Jenjang", "Tahun", "Pendaftar", "Lolos Seleksi", "Jml MHS", "Rasio Lolos (%)"];
+      const rows = list.map(r => {
+        const d = r.perTahun[tahun] || { pendaftar: 0, lolos: 0, mhs: 0 };
+        const rasio = d.pendaftar > 0 ? ((d.lolos / d.pendaftar) * 100).toFixed(2) : "0";
+        return [r.kode, r.prodi, r.jenjang, tahun, d.pendaftar, d.lolos, d.mhs, rasio];
+      });
+
+      SPS.exportCSV(`Animo_SPS_UNNES_${tahun}_${jenjang}.csv`, headers, rows);
+    }
+  </script>
+</body>
+</html>
