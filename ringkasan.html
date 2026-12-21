@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ringkasan Utama — SPS UNNES</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="config.js"></script>
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 p-4 sm:p-6">
+
+  <div class="max-w-7xl mx-auto space-y-6">
+    <!-- INFO WAKTU PEMBARUAN -->
+    <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+      <span>Sumber: Gabungan 3 Database Akademik SPS UNNES (Animo, MasterData, Lulusan)</span>
+      <span id="lastUpdated" class="bg-white border border-slate-200 px-3 py-1 rounded-full font-medium text-slate-600">
+        Memuat data...
+      </span>
+    </div>
+
+    <!-- LOADING -->
+    <div id="loadingBox" class="bg-white rounded-xl border border-slate-200 p-10 text-center shadow-sm">
+      <div class="inline-block w-8 h-8 border-4 border-blue-900 border-t-transparent rounded-full animate-spin mb-3"></div>
+      <p class="text-slate-600 font-medium">Mengambil ringkasan data SPS UNNES...</p>
+    </div>
+
+    <!-- ERROR -->
+    <div id="errorBox" class="hidden bg-rose-50 border border-rose-200 text-rose-800 rounded-xl p-6">
+      <h2 class="font-bold text-base mb-1">Gagal Memuat Ringkasan</h2>
+      <p id="errorMessage" class="text-sm"></p>
+      <button onclick="loadData()" class="mt-3 text-xs bg-rose-700 text-white px-4 py-2 rounded-lg hover:bg-rose-600">
+        Coba Lagi
+      </button>
+    </div>
+
+    <!-- KONTEN UTAMA -->
+    <div id="contentBox" class="hidden space-y-6">
+      <!-- 4 KARTU KPI -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <p class="text-xs font-semibold uppercase text-slate-400">Pendaftar Tahun Terbaru</p>
+          <p id="kpiPendaftar" class="text-2xl font-bold text-blue-950 mt-1">-</p>
+          <p id="kpiPendaftarSub" class="text-xs text-slate-500 mt-1">-</p>
+        </div>
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <p class="text-xs font-semibold uppercase text-slate-400">Total Mahasiswa (MasterData)</p>
+          <p id="kpiTotalMhs" class="text-2xl font-bold text-blue-950 mt-1">-</p>
+          <p id="kpiTotalProv" class="text-xs text-slate-500 mt-1">-</p>
+        </div>
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <p class="text-xs font-semibold uppercase text-slate-400">Rerata IPK Lulusan</p>
+          <p id="kpiAvgIpk" class="text-2xl font-bold text-emerald-700 mt-1">-</p>
+          <p id="kpiTotalLulusan" class="text-xs text-slate-500 mt-1">-</p>
+        </div>
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <p class="text-xs font-semibold uppercase text-slate-400">Rerata Lama Studi &amp; TA</p>
+          <p id="kpiLamaStudi" class="text-2xl font-bold text-amber-600 mt-1">-</p>
+          <p id="kpiLamaTa" class="text-xs text-slate-500 mt-1">-</p>
+        </div>
+      </div>
+
+      <!-- GRAFIK BARIS 1 -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <h3 class="font-bold text-slate-800 mb-3">Tren Animo, Lolos Seleksi &amp; Registrasi</h3>
+          <div class="h-72"><canvas id="chartAnimo"></canvas></div>
+        </div>
+
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h3 class="font-bold text-slate-800">10 Provinsi Asal Mahasiswa Terbanyak</h3>
+            <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg transition">
+              <input id="toggleHideJateng" type="checkbox" onchange="renderProvChart()" class="rounded text-blue-900 focus:ring-blue-900" />
+              <span>Sembunyikan Jawa Tengah</span>
+            </label>
+          </div>
+          <div class="h-72"><canvas id="chartProv"></canvas></div>
+        </div>
+      </div>
+
+      <!-- GRAFIK BARIS 2 -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <h3 class="font-bold text-slate-800 mb-3">Registrasi Mahasiswa Baru (S2 vs S3)</h3>
+          <div class="h-64"><canvas id="chartJenjangTren"></canvas></div>
+        </div>
+
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <h3 class="font-bold text-slate-800 mb-3">Tren Jumlah Lulusan per Tahun</h3>
+          <div class="h-64"><canvas id="chartLulusanTahun"></canvas></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let DATA = null;
+    const CHARTS = {};
+
+    document.addEventListener("DOMContentLoaded", loadData);
+
+    function makeChart(id, config) {
+      if (CHARTS[id]) CHARTS[id].destroy();
+      const ctx = document.getElementById(id).getContext("2d");
+      CHARTS[id] = new Chart(ctx, config);
+    }
+
+    async function loadData() {
+      document.getElementById("loadingBox").classList.remove("hidden");
+      document.getElementById("errorBox").classList.add("hidden");
+      document.getElementById("contentBox").classList.add("hidden");
+
+      try {
+        const res = await SPS.fetchModul("ringkasan");
+        DATA = res.data;
+        document.getElementById("lastUpdated").textContent = "Pembaruan: " + (res.generatedAt || "-");
+
+        renderAll();
+        document.getElementById("loadingBox").classList.add("hidden");
+        document.getElementById("contentBox").classList.remove("hidden");
+      } catch (err) {
+        document.getElementById("loadingBox").classList.add("hidden");
+        document.getElementById("errorMessage").textContent = err.message;
+        document.getElementById("errorBox").classList.remove("hidden");
+      }
+    }
+
+    function renderAll() {
+      const tren = DATA.animo.trenTahunan || [];
+      const latest = tren[tren.length - 1] || { tahun: "-", pendaftar: 0, lolos: 0, mhs: 0, rasioLolosPersen: 0 };
+      const prov = DATA.provinsi;
+      const lul = DATA.lulusan;
+
+      const lnText = prov.totalLuarNegeri > 0 ? ` (+${SPS.fmtNum(prov.totalLuarNegeri)} Luar Negeri)` : "";
+
+      document.getElementById("kpiPendaftar").textContent = SPS.fmtNum(latest.pendaftar);
+      document.getElementById("kpiPendaftarSub").textContent = `Tahun ${latest.tahun} • Lolos ${SPS.fmtNum(latest.lolos)} (${latest.rasioLolosPersen}%)`;
+      document.getElementById("kpiTotalMhs").textContent = SPS.fmtNum(prov.totalMahasiswa);
+      document.getElementById("kpiTotalProv").textContent = `Tersebar di ${SPS.fmtNum(prov.totalProvinsi)} Provinsi${lnText}`;
+      document.getElementById("kpiAvgIpk").textContent = SPS.fmtIpk(lul.rerataIpk);
+      document.getElementById("kpiTotalLulusan").textContent = `Dari ${SPS.fmtNum(lul.totalLulusan)} data lulusan tercatat`;
+      document.getElementById("kpiLamaStudi").textContent = `${lul.rerataLamaStudiSmt || "-"} Smt`;
+      document.getElementById("kpiLamaTa").textContent = `Rerata penyelesaian TA: ${lul.rerataLamaTaSmt || "-"} Semester`;
+
+      makeChart("chartAnimo", {
+        type: "bar",
+        data: {
+          labels: tren.map(t => t.tahun),
+          datasets: [
+            { label: "Pendaftar", data: tren.map(t => t.pendaftar), backgroundColor: "#1e3a8a" },
+            { label: "Lolos Seleksi", data: tren.map(t => t.lolos), backgroundColor: "#3b82f6" },
+            { label: "Registrasi MHS", data: tren.map(t => t.mhs), backgroundColor: "#f59e0b" }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } } }
+      });
+
+      renderProvChart();
+
+      makeChart("chartJenjangTren", {
+        type: "bar",
+        data: {
+          labels: tren.map(t => t.tahun),
+          datasets: [
+            { label: "Magister (S2)", data: tren.map(t => t.s2Mhs), backgroundColor: "#0284c7" },
+            { label: "Doktor (S3)", data: tren.map(t => t.s3Mhs), backgroundColor: "#f59e0b" }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: { x: { stacked: true }, y: { stacked: true } },
+          plugins: { legend: { position: "bottom" } }
+        }
+      });
+
+      const perTahun = lul.perTahun || [];
+      makeChart("chartLulusanTahun", {
+        type: "line",
+        data: {
+          labels: perTahun.map(t => t.tahun),
+          datasets: [{
+            label: "Jumlah Lulusan",
+            data: perTahun.map(t => t.jumlah),
+            borderColor: "#10b981",
+            backgroundColor: "rgba(16, 185, 129, 0.15)",
+            fill: true,
+            tension: 0.3
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } } }
+      });
+    }
+
+    function renderProvChart() {
+      if (!DATA) return;
+      const hideJateng = document.getElementById("toggleHideJateng").checked;
+      const list = (DATA.provinsi.byProvinsi || [])
+        .filter(p => {
+          if (p.provinsi === "Luar Negeri" || p.provinsi === "Tidak Diketahui") return false;
+          if (hideJateng && p.provinsi.toLowerCase() === "jawa tengah") return false;
+          return true;
+        })
+        .slice(0, 10);
+
+      makeChart("chartProv", {
+        type: "bar",
+        data: {
+          labels: list.map(p => p.provinsi),
+          datasets: [{
+            label: "Jumlah Mahasiswa",
+            data: list.map(p => p.jumlah),
+            backgroundColor: hideJateng ? "#0d9488" : "#0284c7"
+          }]
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } }
+        }
+      });
+    }
+  </script>
+</body>
+</html>
