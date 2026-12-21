@@ -11,12 +11,17 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="config.js"></script>
   <style>
-    path.leaflet-interactive:focus { outline: none; }
     body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
     .leaflet-container { font-family: 'Inter', system-ui, -apple-system, sans-serif; z-index: 10; }
+    path.leaflet-interactive:focus { outline: none; }
     .map-mode-btn.active {
       background-color: #1e3a8a;
       color: #ffffff;
+    }
+    .year-chip.active {
+      background-color: #1e3a8a;
+      color: #ffffff;
+      border-color: #1e3a8a;
     }
   </style>
 </head>
@@ -68,15 +73,21 @@
         <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
           <p class="text-xs font-semibold uppercase text-slate-400">Total Seluruh Mahasiswa</p>
           <p id="kpiTotalMhs" class="text-2xl font-bold text-blue-950 mt-1">-</p>
-          <p id="kpiTotalSub" class="text-xs text-slate-500 mt-1">Tercatat di MasterData</p>
+          <p id="kpiTotalSub" class="text-xs text-slate-500 mt-1">Semua angkatan di MasterData</p>
         </div>
         <div class="bg-white p-5 rounded-xl border border-sky-200 shadow-sm">
-          <p class="text-xs font-semibold uppercase text-sky-600">Mahasiswa Dalam Negeri</p>
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-xs font-semibold uppercase text-sky-600">Dalam Negeri</p>
+            <span id="kpiDNYrTag" class="text-[10px] font-semibold bg-sky-50 text-sky-700 px-2 py-0.5 rounded-full">Semua</span>
+          </div>
           <p id="kpiTotalDN" class="text-2xl font-bold text-sky-700 mt-1">-</p>
           <p id="kpiTotalProv" class="text-xs text-slate-500 mt-1">-</p>
         </div>
         <div class="bg-white p-5 rounded-xl border border-teal-200 shadow-sm">
-          <p class="text-xs font-semibold uppercase text-teal-600">Mahasiswa Luar Negeri</p>
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-xs font-semibold uppercase text-teal-600">Luar Negeri</p>
+            <span id="kpiLNYrTag" class="text-[10px] font-semibold bg-teal-50 text-teal-700 px-2 py-0.5 rounded-full">Semua</span>
+          </div>
           <p id="kpiTotalLN" class="text-2xl font-bold text-teal-700 mt-1">-</p>
           <p id="kpiTotalNegara" class="text-xs text-slate-500 mt-1">-</p>
         </div>
@@ -87,14 +98,37 @@
         </div>
       </div>
 
+      <!-- BARIS FILTER CEPAT ANGKATAN (OPSIONAL: TERAPKAN KE DN & LN SEKALIGUS) -->
+      <div id="globalYearBar" class="hidden bg-white px-4 py-3 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-semibold text-slate-600">Filter Angkatan Cepat (DN &amp; LN):</span>
+          <div id="quickYearChips" class="flex flex-wrap items-center gap-1.5"></div>
+        </div>
+        <span class="text-[11px] text-slate-400">Bagian 1 &amp; 2 tetap bisa diatur terpisah di bawah</span>
+      </div>
+
+      <!-- PERINGATAN JIKA BACKEND BELUM v3.3 -->
+      <div id="v33Warning" class="hidden bg-amber-50 border border-amber-200 text-amber-800 rounded-xl px-4 py-3 text-xs">
+        Filter Tahun Angkatan belum aktif karena backend API belum diperbarui ke <b>Code.gs v3.3</b>. Silakan deploy versi terbaru lalu muat ulang halaman ini.
+      </div>
+
       <!-- ================================================================ -->
       <!-- BAGIAN 1: KHUSUS DALAM NEGERI (INDONESIA)                        -->
       <!-- ================================================================ -->
       <section class="space-y-6">
-        <div class="flex items-center gap-2 border-b border-slate-200 pb-2">
-          <span class="w-2.5 h-2.5 rounded-full bg-sky-600"></span>
-          <h3 class="font-bold text-base text-blue-950">Bagian 1: Mahasiswa Dalam Negeri (Indonesia)</h3>
-          <span class="text-xs text-slate-500">— tidak termasuk mahasiswa luar negeri</span>
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-2.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-sky-600"></span>
+            <h3 class="font-bold text-base text-blue-950">Bagian 1: Mahasiswa Dalam Negeri (Indonesia)</h3>
+            <span id="badgeDNFilter" class="text-xs bg-sky-100 text-sky-800 font-semibold px-2.5 py-0.5 rounded-full">Semua Angkatan</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            <span class="text-slate-500 font-medium">Angkatan:</span>
+            <select id="dnTahunDari" onchange="onDNYearChange('from')" class="border border-slate-300 rounded-lg px-2 py-1 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-600"></select>
+            <span class="text-slate-400">s.d.</span>
+            <select id="dnTahunSampai" onchange="onDNYearChange('to')" class="border border-slate-300 rounded-lg px-2 py-1 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-600"></select>
+            <button onclick="resetDNYear()" class="bg-slate-100 hover:bg-slate-200 text-slate-600 px-2.5 py-1 rounded-lg transition">Reset</button>
+          </div>
         </div>
 
         <!-- PETA INTERAKTIF INDONESIA (PROVINSI & KAB/KOTA) -->
@@ -164,9 +198,9 @@
                   <tr>
                     <th class="px-3 py-2.5 w-10">#</th>
                     <th class="px-3 py-2.5">Provinsi</th>
-                    <th class="px-3 py-2.5 text-right">Jumlah</th>
-                    <th class="px-3 py-2.5 text-right">% DN</th>
-                    <th class="px-3 py-2.5 text-right">% Total</th>
+                    <th class="px-3 py-2.5 text-right whitespace-nowrap">Jumlah</th>
+                    <th class="px-3 py-2.5 text-right whitespace-nowrap">% DN</th>
+                    <th class="px-3 py-2.5 text-right whitespace-nowrap">% Total</th>
                   </tr>
                 </thead>
                 <tbody id="tbodyProvinsi" class="divide-y divide-slate-100"></tbody>
@@ -180,11 +214,19 @@
       <!-- BAGIAN 2: KHUSUS LUAR NEGERI (INTERNASIONAL)                     -->
       <!-- ================================================================ -->
       <section id="sectionLuarNegeri" class="space-y-6 pt-2">
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-teal-200 pb-2">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-teal-200 pb-2.5">
           <div class="flex flex-wrap items-center gap-2">
             <span class="w-2.5 h-2.5 rounded-full bg-teal-600"></span>
             <h3 class="font-bold text-base text-teal-900">Bagian 2: Khusus Mahasiswa Luar Negeri (Internasional)</h3>
             <span id="badgeLNCount" class="text-xs bg-teal-100 text-teal-800 font-semibold px-2.5 py-0.5 rounded-full"></span>
+            <span id="badgeLNFilter" class="text-xs bg-teal-50 text-teal-800 border border-teal-200 font-medium px-2.5 py-0.5 rounded-full">Semua Angkatan</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            <span class="text-slate-500 font-medium">Angkatan:</span>
+            <select id="lnTahunDari" onchange="onLNYearChange('from')" class="border border-teal-300 rounded-lg px-2 py-1 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-600"></select>
+            <span class="text-slate-400">s.d.</span>
+            <select id="lnTahunSampai" onchange="onLNYearChange('to')" class="border border-teal-300 rounded-lg px-2 py-1 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-600"></select>
+            <button onclick="resetLNYear()" class="bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 px-2.5 py-1 rounded-lg transition">Reset</button>
           </div>
         </div>
 
@@ -231,9 +273,9 @@
                   <tr>
                     <th class="px-3 py-2.5 w-10">#</th>
                     <th class="px-3 py-2.5">Negara &amp; Program Studi</th>
-                    <th class="px-3 py-2.5 text-right">Jumlah</th>
-                    <th class="px-3 py-2.5 text-right">% LN</th>
-                    <th class="px-3 py-2.5 text-right">% Total</th>
+                    <th class="px-3 py-2.5 text-right whitespace-nowrap">Jumlah</th>
+                    <th class="px-3 py-2.5 text-right whitespace-nowrap">% LN</th>
+                    <th class="px-3 py-2.5 text-right whitespace-nowrap">% Total</th>
                   </tr>
                 </thead>
                 <tbody id="tbodyNegara" class="divide-y divide-slate-100"></tbody>
@@ -279,9 +321,9 @@
                 <tr>
                   <th class="px-3 py-2.5 w-10">#</th>
                   <th class="px-3 py-2.5">Program Studi</th>
-                  <th class="px-3 py-2.5 text-center w-24">Jenjang</th>
-                  <th class="px-3 py-2.5 text-right w-24">Jumlah</th>
-                  <th class="px-3 py-2.5 text-right w-24">% LN</th>
+                  <th class="px-3 py-2.5 text-center w-24 whitespace-nowrap">Jenjang</th>
+                  <th class="px-3 py-2.5 text-right w-24 whitespace-nowrap">Jumlah</th>
+                  <th class="px-3 py-2.5 text-right w-24 whitespace-nowrap">% LN</th>
                   <th class="px-3 py-2.5">Asal Negara</th>
                 </tr>
               </thead>
@@ -298,9 +340,9 @@
       <!-- BAGIAN 3: PROFIL UMUM MAHASISWA (STATUS, BIAYA, JENJANG, PRODI)  -->
       <!-- ================================================================ -->
       <section class="space-y-6 pt-2">
-        <div class="flex items-center gap-2 border-b border-slate-200 pb-2">
+        <div class="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2">
           <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
-          <h3 class="font-bold text-base text-slate-800">Bagian 3: Profil Umum Mahasiswa (Gabungan DN &amp; LN)</h3>
+          <h3 class="font-bold text-base text-slate-800">Bagian 3: Profil Umum Mahasiswa (Gabungan DN &amp; LN — Semua Angkatan)</h3>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -335,6 +377,14 @@
 
   <script>
     let DATA = null;
+    let KOTA_YEAR_DATA = null;
+    let kotaYearPromise = null;
+    let kotaYearError = "";
+
+    let DN_FILTERED = null;
+    let LN_FILTERED = null;
+    let TAHUN_LIST = [];
+
     const CHARTS = {};
     let indoMap = null;
     let indoLayer = null;
@@ -1054,6 +1104,10 @@
       return key.replace(/\b\w/g, c => c.toUpperCase());
     }
 
+    function round2(n) {
+      return Math.round((Number(n) || 0) * 100) / 100;
+    }
+
     document.addEventListener("DOMContentLoaded", loadData);
 
     function makeChart(id, config) {
@@ -1066,6 +1120,9 @@
       document.getElementById("loadingBox").classList.remove("hidden");
       document.getElementById("errorBox").classList.add("hidden");
       document.getElementById("contentBox").classList.add("hidden");
+      KOTA_YEAR_DATA = null;
+      kotaYearPromise = null;
+      kotaYearError = "";
 
       try {
         const res = await SPS.fetchModul("provinsi");
@@ -1075,13 +1132,16 @@
         document.getElementById("loadingBox").classList.add("hidden");
         document.getElementById("contentBox").classList.remove("hidden");
 
+        initYearControls();
         renderAll();
 
         setTimeout(() => {
           if (indoMap) indoMap.invalidateSize();
           if (worldMap) {
             worldMap.invalidateSize();
-            if (worldBounds && worldBounds.isValid()) worldMap.fitBounds(worldBounds, { padding: [30, 30] });
+            if (worldBounds && worldBounds.isValid()) {
+              worldMap.fitBounds(worldBounds, { padding: [35, 35], maxZoom: 5 });
+            }
           }
         }, 200);
       } catch (err) {
@@ -1091,47 +1151,344 @@
       }
     }
 
+    // ------------------------------------------------------------------------
+    // KONTROL FILTER TAHUN ANGKATAN (DN & LN TERPISAH + PRESET CEPAT)
+    // ------------------------------------------------------------------------
+    function initYearControls() {
+      const fi = DATA && DATA.filterIndex;
+      const dnFrom = document.getElementById("dnTahunDari");
+      const dnTo = document.getElementById("dnTahunSampai");
+      const lnFrom = document.getElementById("lnTahunDari");
+      const lnTo = document.getElementById("lnTahunSampai");
+
+      if (!fi || !Array.isArray(fi.tahunList) || fi.tahunList.length === 0) {
+        TAHUN_LIST = [];
+        document.getElementById("v33Warning").classList.remove("hidden");
+        document.getElementById("globalYearBar").classList.add("hidden");
+        [dnFrom, dnTo, lnFrom, lnTo].forEach(el => {
+          el.innerHTML = `<option value="ALL">Semua</option>`;
+          el.disabled = true;
+        });
+        return;
+      }
+
+      document.getElementById("v33Warning").classList.add("hidden");
+      document.getElementById("globalYearBar").classList.remove("hidden");
+      TAHUN_LIST = [...fi.tahunList].sort(); // ascending: 1998 .. 2026
+      const descYears = [...TAHUN_LIST].reverse();
+
+      const opts = `<option value="ALL">Semua</option>` +
+        descYears.map(y => `<option value="${y}">${y}</option>`).join("");
+
+      [dnFrom, dnTo, lnFrom, lnTo].forEach(el => {
+        el.innerHTML = opts;
+        el.value = "ALL";
+        el.disabled = false;
+      });
+
+      renderQuickYearChips();
+    }
+
+    function renderQuickYearChips() {
+      const container = document.getElementById("quickYearChips");
+      if (!TAHUN_LIST.length) {
+        container.innerHTML = "";
+        return;
+      }
+      const latest = Number(TAHUN_LIST[TAHUN_LIST.length - 1]);
+      const fiveStart = String(Math.max(Number(TAHUN_LIST[0]), latest - 4));
+      const latest3 = [...TAHUN_LIST].slice(-3).reverse();
+
+      const presets = [
+        { label: "Semua Angkatan", from: "ALL", to: "ALL" },
+        ...latest3.map(y => ({ label: y, from: y, to: y })),
+        { label: `${fiveStart}–${latest} (5 Thn)`, from: fiveStart, to: String(latest) }
+      ];
+
+      const dnFrom = document.getElementById("dnTahunDari").value;
+      const dnTo = document.getElementById("dnTahunSampai").value;
+      const lnFrom = document.getElementById("lnTahunDari").value;
+      const lnTo = document.getElementById("lnTahunSampai").value;
+
+      container.innerHTML = presets.map(p => {
+        const isActive = dnFrom === p.from && dnTo === p.to && lnFrom === p.from && lnTo === p.to;
+        return `
+          <button
+            onclick="applyQuickYear('${p.from}','${p.to}')"
+            class="year-chip ${isActive ? "active" : ""} text-xs border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full transition font-medium"
+          >
+            ${SPS.escapeHtml(p.label)}
+          </button>
+        `;
+      }).join("");
+    }
+
+    function applyQuickYear(fromVal, toVal) {
+      document.getElementById("dnTahunDari").value = fromVal;
+      document.getElementById("dnTahunSampai").value = toVal;
+      document.getElementById("lnTahunDari").value = fromVal;
+      document.getElementById("lnTahunSampai").value = toVal;
+      refreshDalamNegeri();
+      refreshLuarNegeri();
+      renderQuickYearChips();
+    }
+
+    function syncRangeDropdowns(fromId, toId, changed) {
+      const fromEl = document.getElementById(fromId);
+      const toEl = document.getElementById(toId);
+      if (fromEl.value !== "ALL" && toEl.value !== "ALL") {
+        if (Number(fromEl.value) > Number(toEl.value)) {
+          if (changed === "from") toEl.value = fromEl.value;
+          else fromEl.value = toEl.value;
+        }
+      }
+    }
+
+    function getSelectedRange(fromId, toId) {
+      const fromVal = document.getElementById(fromId).value || "ALL";
+      const toVal = document.getElementById(toId).value || "ALL";
+      if (!TAHUN_LIST.length || (fromVal === "ALL" && toVal === "ALL")) {
+        return {
+          isAll: true,
+          years: TAHUN_LIST,
+          label: "Semua Angkatan",
+          shortTag: "Semua",
+          fileTag: "Semua_Angkatan"
+        };
+      }
+
+      const firstY = Number(TAHUN_LIST[0]);
+      const lastY = Number(TAHUN_LIST[TAHUN_LIST.length - 1]);
+      const minY = fromVal === "ALL" ? firstY : Number(fromVal);
+      const maxY = toVal === "ALL" ? lastY : Number(toVal);
+      const years = TAHUN_LIST.filter(y => Number(y) >= minY && Number(y) <= maxY);
+
+      if (minY === maxY) {
+        return {
+          isAll: false,
+          years,
+          label: `Angkatan ${minY}`,
+          shortTag: String(minY),
+          fileTag: String(minY)
+        };
+      }
+      return {
+        isAll: false,
+        years,
+        label: `Angkatan ${minY}–${maxY}`,
+        shortTag: `${minY}–${maxY}`,
+        fileTag: `${minY}-${maxY}`
+      };
+    }
+
+    function onDNYearChange(changed) {
+      syncRangeDropdowns("dnTahunDari", "dnTahunSampai", changed);
+      refreshDalamNegeri();
+      renderQuickYearChips();
+    }
+
+    function resetDNYear() {
+      document.getElementById("dnTahunDari").value = "ALL";
+      document.getElementById("dnTahunSampai").value = "ALL";
+      refreshDalamNegeri();
+      renderQuickYearChips();
+    }
+
+    function onLNYearChange(changed) {
+      syncRangeDropdowns("lnTahunDari", "lnTahunSampai", changed);
+      refreshLuarNegeri();
+      renderQuickYearChips();
+    }
+
+    function resetLNYear() {
+      document.getElementById("lnTahunDari").value = "ALL";
+      document.getElementById("lnTahunSampai").value = "ALL";
+      refreshLuarNegeri();
+      renderQuickYearChips();
+    }
+
+    // ------------------------------------------------------------------------
+    // AGREGASI DATA TERFILTER (DN & LN)
+    // ------------------------------------------------------------------------
+    function computeDNFiltered() {
+      const range = getSelectedRange("dnTahunDari", "dnTahunSampai");
+      if (range.isAll || !DATA.filterIndex) {
+        return {
+          range,
+          totalAll: DATA.totalMahasiswa || 0,
+          totalDN: DATA.totalDalamNegeri ?? (DATA.byProvinsi || []).reduce((s, p) => s + p.jumlah, 0),
+          totalProvinsi: DATA.totalProvinsi || (DATA.byProvinsi || []).length,
+          byProvinsi: DATA.byProvinsi || []
+        };
+      }
+
+      const fi = DATA.filterIndex;
+      const countsByProvIdx = {};
+      let totalDN = 0;
+      let totalAll = 0;
+
+      range.years.forEach(y => {
+        totalAll += Number(fi.totalByTahun[y] || 0);
+        const flat = fi.provByTahun[y] || [];
+        for (let i = 0; i < flat.length; i += 2) {
+          const pIdx = flat[i];
+          const cnt = flat[i + 1];
+          countsByProvIdx[pIdx] = (countsByProvIdx[pIdx] || 0) + cnt;
+          totalDN += cnt;
+        }
+      });
+
+      const byProvinsi = Object.keys(countsByProvIdx)
+        .map(k => {
+          const pName = DATA.byProvinsi[Number(k)].provinsi;
+          const jumlah = countsByProvIdx[k];
+          return {
+            provinsi: pName,
+            jumlah,
+            persentase: totalDN > 0 ? round2((jumlah / totalDN) * 100) : 0,
+            persentaseTotal: totalAll > 0 ? round2((jumlah / totalAll) * 100) : 0
+          };
+        })
+        .sort((a, b) => b.jumlah - a.jumlah);
+
+      return {
+        range,
+        totalAll,
+        totalDN,
+        totalProvinsi: byProvinsi.length,
+        byProvinsi
+      };
+    }
+
+    function computeLNFiltered() {
+      const range = getSelectedRange("lnTahunDari", "lnTahunSampai");
+      if (range.isAll || !DATA.filterIndex) {
+        const listNeg = DATA.byNegara || [];
+        const listProdi = DATA.byProdiLuarNegeri || [];
+        return {
+          range,
+          totalAll: DATA.totalMahasiswa || 0,
+          totalLN: DATA.totalLuarNegeri || 0,
+          totalNegara: DATA.totalNegara || listNeg.filter(n => !n.negara.includes("Belum Terinci")).length,
+          totalProdiLN: DATA.totalProdiLuarNegeri || new Set(listProdi.map(p => p.prodi)).size,
+          byNegara: listNeg,
+          byProdiLuarNegeri: listProdi
+        };
+      }
+
+      const fi = DATA.filterIndex;
+      const yearSet = new Set(range.years);
+      let totalAll = 0;
+      range.years.forEach(y => { totalAll += Number(fi.totalByTahun[y] || 0); });
+
+      const negCount = {};
+      const negProdi = {};
+      const prodiCount = {};
+      const prodiNeg = {};
+      let totalLN = 0;
+
+      (fi.lnTuples || []).forEach(t => {
+        const [th, nIdx, pIdx, cnt] = t;
+        if (!yearSet.has(th)) return;
+
+        const negObj = DATA.byNegara[nIdx];
+        const prodiObj = DATA.byProdiLuarNegeri[pIdx];
+        if (!negObj || !prodiObj) return;
+
+        const negName = negObj.negara;
+        const pLabel = `${prodiObj.prodi} (${prodiObj.jenjang})`;
+
+        totalLN += cnt;
+        negCount[negName] = (negCount[negName] || 0) + cnt;
+        if (!negProdi[negName]) negProdi[negName] = {};
+        negProdi[negName][pLabel] = (negProdi[negName][pLabel] || 0) + cnt;
+
+        prodiCount[pIdx] = (prodiCount[pIdx] || 0) + cnt;
+        if (!prodiNeg[pIdx]) prodiNeg[pIdx] = {};
+        prodiNeg[pIdx][negName] = (prodiNeg[pIdx][negName] || 0) + cnt;
+      });
+
+      const byNegara = Object.keys(negCount)
+        .map(negName => {
+          const jumlah = negCount[negName];
+          const prodiList = Object.entries(negProdi[negName] || {})
+            .map(([label, j]) => ({ label, jumlah: j }))
+            .sort((a, b) => b.jumlah - a.jumlah);
+          return {
+            negara: negName,
+            jumlah,
+            persentase: totalLN > 0 ? round2((jumlah / totalLN) * 100) : 0,
+            persentaseTotal: totalAll > 0 ? round2((jumlah / totalAll) * 100) : 0,
+            prodiList
+          };
+        })
+        .sort((a, b) => b.jumlah - a.jumlah);
+
+      const byProdiLuarNegeri = Object.keys(prodiCount)
+        .map(k => {
+          const idx = Number(k);
+          const base = DATA.byProdiLuarNegeri[idx];
+          const jumlah = prodiCount[k];
+          const negaraList = Object.entries(prodiNeg[k] || {})
+            .map(([negara, j]) => ({ negara, jumlah: j }))
+            .sort((a, b) => b.jumlah - a.jumlah);
+          return {
+            prodi: base.prodi,
+            jenjang: base.jenjang,
+            jumlah,
+            persentase: totalLN > 0 ? round2((jumlah / totalLN) * 100) : 0,
+            negaraList
+          };
+        })
+        .sort((a, b) => b.jumlah - a.jumlah);
+
+      return {
+        range,
+        totalAll,
+        totalLN,
+        totalNegara: byNegara.filter(n => !n.negara.includes("Belum Terinci")).length,
+        totalProdiLN: new Set(byProdiLuarNegeri.filter(p => p.prodi !== "Tidak Diketahui").map(p => p.prodi)).size,
+        byNegara,
+        byProdiLuarNegeri
+      };
+    }
+
+    async function ensureKotaYearData() {
+      if (KOTA_YEAR_DATA) return KOTA_YEAR_DATA;
+      if (kotaYearPromise) return kotaYearPromise;
+
+      kotaYearError = "";
+      document.getElementById("indoMapInfo").textContent = "Memuat data titik Kab/Kota per angkatan...";
+      kotaYearPromise = SPS.fetchModul("provinsi_kota")
+        .then(res => {
+          KOTA_YEAR_DATA = res.data;
+          return KOTA_YEAR_DATA;
+        })
+        .catch(err => {
+          kotaYearError = err.message || "Gagal memuat modul provinsi_kota.";
+          kotaYearPromise = null;
+          return null;
+        });
+
+      return kotaYearPromise;
+    }
+
+    // ------------------------------------------------------------------------
+    // RENDER UTAMA & PEMBARUAN TERPISAH DN / LN
+    // ------------------------------------------------------------------------
     function renderAll() {
       const totalAll = DATA.totalMahasiswa || 0;
-      const totalDN = DATA.totalDalamNegeri ?? (DATA.byProvinsi || []).reduce((s, p) => s + p.jumlah, 0);
-      const totalLN = DATA.totalLuarNegeri || 0;
-      const totalNegara = DATA.totalNegara || (DATA.byNegara || []).length;
-      const totalProdiLN = DATA.totalProdiLuarNegeri || new Set((DATA.byProdiLuarNegeri || []).map(p => p.prodi)).size;
-      const pctDN = totalAll > 0 ? ((totalDN / totalAll) * 100).toFixed(2) : "0";
-      const pctLN = totalAll > 0 ? ((totalLN / totalAll) * 100).toFixed(2) : "0";
-      const topProv = (DATA.byProvinsi || [])[0] || { provinsi: "-", jumlah: 0, persentase: 0, persentaseTotal: 0 };
-
       document.getElementById("kpiTotalMhs").textContent = SPS.fmtNum(totalAll);
       document.getElementById("kpiTotalSub").textContent =
         DATA.totalTidakDiketahui > 0
           ? `${SPS.fmtNum(DATA.totalTidakDiketahui)} belum terdata asal`
           : "Seluruh asal mahasiswa teridentifikasi";
 
-      document.getElementById("kpiTotalDN").textContent = SPS.fmtNum(totalDN);
-      document.getElementById("kpiTotalProv").textContent = `${SPS.fmtNum(DATA.totalProvinsi)} Provinsi (${pctDN}% dari total)`;
-
-      document.getElementById("kpiTotalLN").textContent = SPS.fmtNum(totalLN);
-      document.getElementById("kpiTotalNegara").textContent = `${SPS.fmtNum(totalNegara)} Negara • ${SPS.fmtNum(totalProdiLN)} Prodi (${pctLN}%)`;
-      document.getElementById("badgeLNCount").textContent = `${SPS.fmtNum(totalLN)} mahasiswa • ${SPS.fmtNum(totalNegara)} negara • ${SPS.fmtNum(totalProdiLN)} prodi`;
-
-      document.getElementById("kpiTopProv").textContent = topProv.provinsi;
-      document.getElementById("kpiTopProvSub").textContent = `${SPS.fmtNum(topProv.jumlah)} mhs (${topProv.persentase}% DN)`;
-
-      // Peta Indonesia & Dunia
       initMaps();
-      renderIndoMap();
-      renderWorldMap();
+      refreshDalamNegeri();
+      refreshLuarNegeri();
 
-      // Bagian 1: Dalam Negeri
-      renderTopProvChart();
-      renderProvinsiTable();
-
-      // Bagian 2: Luar Negeri + Rincian Prodi LN
-      renderNegaraChart();
-      renderNegaraTable();
-      renderProdiLNSection();
-
-      // Bagian 3: Donat, Angkatan, Top Prodi
+      // Bagian 3: Profil Umum (Semua Angkatan)
       const palette = ["#1e3a8a", "#0284c7", "#f59e0b", "#10b981", "#e11d48", "#8b5cf6", "#14b8a6", "#94a3b8"];
       const buildDoughnut = (id, obj) => {
         const entries = Object.entries(obj || {}).sort((a, b) => b[1] - a[1]);
@@ -1182,6 +1539,54 @@
       });
     }
 
+    function refreshDalamNegeri() {
+      if (!DATA) return;
+      DN_FILTERED = computeDNFiltered();
+      const { range, totalAll, totalDN, totalProvinsi, byProvinsi } = DN_FILTERED;
+      const pctDN = totalAll > 0 ? round2((totalDN / totalAll) * 100) : 0;
+      const topProv = byProvinsi[0] || { provinsi: "-", jumlah: 0, persentase: 0 };
+
+      document.getElementById("badgeDNFilter").textContent = range.label;
+      document.getElementById("kpiDNYrTag").textContent = range.shortTag;
+      document.getElementById("kpiTotalDN").textContent = SPS.fmtNum(totalDN);
+      document.getElementById("kpiTotalProv").textContent =
+        range.isAll
+          ? `${SPS.fmtNum(totalProvinsi)} Provinsi (${pctDN}% dari total)`
+          : `${SPS.fmtNum(totalProvinsi)} Provinsi (${pctDN}% dari ${SPS.fmtNum(totalAll)} mhs)`;
+
+      document.getElementById("kpiTopProv").textContent = topProv.provinsi;
+      document.getElementById("kpiTopProvSub").textContent =
+        topProv.jumlah > 0
+          ? `${SPS.fmtNum(topProv.jumlah)} mhs (${topProv.persentase}% DN)`
+          : "Tidak ada data pada angkatan ini";
+
+      renderIndoMap();
+      renderTopProvChart();
+      renderProvinsiTable();
+    }
+
+    function refreshLuarNegeri() {
+      if (!DATA) return;
+      LN_FILTERED = computeLNFiltered();
+      const { range, totalAll, totalLN, totalNegara, totalProdiLN } = LN_FILTERED;
+      const pctLN = totalAll > 0 ? round2((totalLN / totalAll) * 100) : 0;
+
+      document.getElementById("badgeLNFilter").textContent = range.label;
+      document.getElementById("kpiLNYrTag").textContent = range.shortTag;
+      document.getElementById("kpiTotalLN").textContent = SPS.fmtNum(totalLN);
+      document.getElementById("kpiTotalNegara").textContent =
+        range.isAll
+          ? `${SPS.fmtNum(totalNegara)} Negara • ${SPS.fmtNum(totalProdiLN)} Prodi (${pctLN}%)`
+          : `${SPS.fmtNum(totalNegara)} Negara • ${SPS.fmtNum(totalProdiLN)} Prodi (${pctLN}% dari ${SPS.fmtNum(totalAll)})`;
+      document.getElementById("badgeLNCount").textContent =
+        `${SPS.fmtNum(totalLN)} mahasiswa • ${SPS.fmtNum(totalNegara)} negara • ${SPS.fmtNum(totalProdiLN)} prodi`;
+
+      renderWorldMap();
+      renderNegaraChart();
+      renderNegaraTable();
+      renderProdiLNSection();
+    }
+
     // ------------------------------------------------------------------------
     // PETA LEAFLET: OPENSTREETMAP (GRATIS, TANPA API KEY)
     // ------------------------------------------------------------------------
@@ -1220,7 +1625,7 @@
     function resetWorldMapView() {
       if (!worldMap) return;
       if (worldBounds && worldBounds.isValid()) {
-        worldMap.fitBounds(worldBounds, { padding: [30, 30] });
+        worldMap.fitBounds(worldBounds, { padding: [35, 35], maxZoom: 5 });
       } else {
         worldMap.setView([18, 52], 2);
       }
@@ -1232,14 +1637,15 @@
       return minR + ratio * (maxR - minR);
     }
 
-    function renderIndoMap() {
-      if (!DATA || !indoLayer) return;
+    async function renderIndoMap() {
+      if (!DATA || !DN_FILTERED || !indoLayer) return;
       indoLayer.clearLayers();
       const filter = document.getElementById("indoMapFilter").value;
-      const totalDN = DATA.totalDalamNegeri || 1;
+      const { range, totalDN, byProvinsi } = DN_FILTERED;
+      const denomDN = totalDN || 1;
 
       if (indoMapMode === "provinsi") {
-        const list = (DATA.byProvinsi || []).filter(p => {
+        const list = byProvinsi.filter(p => {
           if (filter === "NO_JATENG" && p.provinsi.toLowerCase() === "jawa tengah") return false;
           return true;
         });
@@ -1263,26 +1669,66 @@
           })
             .bindTooltip(`${SPS.escapeHtml(p.provinsi)}: ${SPS.fmtNum(p.jumlah)} mhs`, { direction: "top" })
             .bindPopup(`
-              <div style="min-width:170px">
+              <div style="min-width:175px">
                 <strong>${SPS.escapeHtml(p.provinsi)}</strong><br/>
+                <span style="font-size:11px;color:#64748b">${SPS.escapeHtml(range.label)}</span><br/>
                 Jumlah: <b>${SPS.fmtNum(p.jumlah)}</b> mahasiswa<br/>
                 Porsi Dalam Negeri: <b>${p.persentase}%</b><br/>
-                Porsi Total Kampus: <b>${p.persentaseTotal}%</b>
+                Porsi Total Angkatan: <b>${p.persentaseTotal}%</b>
               </div>
             `)
             .addTo(indoLayer);
         });
 
         document.getElementById("indoMapInfo").textContent =
-          `Mode Titik Provinsi — menampilkan ${mappedCount} provinsi dalam negeri${filter === "NO_JATENG" ? " (tanpa Jawa Tengah)" : ""}`;
+          mappedCount > 0
+            ? `Mode Titik Provinsi (${range.label}) — menampilkan ${mappedCount} provinsi${filter === "NO_JATENG" ? " (tanpa Jawa Tengah)" : ""}`
+            : `Mode Titik Provinsi (${range.label}) — tidak ada data mahasiswa untuk ditampilkan.`;
         document.getElementById("indoMapFootnote").textContent =
           "Ukuran lingkaran proporsional terhadap jumlah mahasiswa. Data mahasiswa luar negeri ditampilkan terpisah pada Peta Dunia di Bagian 2.";
       } else {
+        let cityItems = [];
+
+        if (range.isAll) {
+          cityItems = DATA.byKabKota || [];
+        } else {
+          const kData = await ensureKotaYearData();
+          // Cegah overwrite jika pengguna sempat pindah mode/tahun saat fetch berlangsung
+          if (indoMapMode !== "kota" || DN_FILTERED.range.label !== range.label) return;
+
+          if (!kData) {
+            document.getElementById("indoMapInfo").textContent =
+              `Gagal memuat rincian Kab/Kota per angkatan (${kotaYearError}).`;
+            document.getElementById("indoMapFootnote").textContent =
+              "Pastikan Code.gs v3.3 sudah di-deploy agar modul ?modul=provinsi_kota tersedia.";
+            return;
+          }
+
+          const countsByKotaIdx = {};
+          range.years.forEach(y => {
+            const flat = (kData.byTahun && kData.byTahun[y]) || [];
+            for (let i = 0; i < flat.length; i += 2) {
+              const kIdx = flat[i];
+              const cnt = flat[i + 1];
+              countsByKotaIdx[kIdx] = (countsByKotaIdx[kIdx] || 0) + cnt;
+            }
+          });
+
+          cityItems = Object.keys(countsByKotaIdx).map(k => {
+            const [kota, pIdx] = kData.kotaList[Number(k)];
+            return {
+              kota,
+              provinsi: kData.provList[pIdx] || "",
+              jumlah: countsByKotaIdx[k]
+            };
+          });
+        }
+
         const grouped = {};
         let totalMatchedMhs = 0;
         let unmatchedEntries = 0;
 
-        (DATA.byKabKota || []).forEach(item => {
+        cityItems.forEach(item => {
           if (filter === "NO_JATENG" && item.provinsi.toLowerCase() === "jawa tengah") return;
           const key = resolveCityKey(item.kota);
           if (!key || !CITY_COORDS[key]) {
@@ -1291,7 +1737,7 @@
           }
           if (filter === "NO_SEMARANG" && key === "kota semarang") return;
           if (!grouped[key]) {
-            grouped[key] = { key: key, label: prettyLabel(key), jumlah: 0, provMap: {} };
+            grouped[key] = { key, label: prettyLabel(key), jumlah: 0, provMap: {} };
           }
           grouped[key].jumlah += item.jumlah;
           grouped[key].provMap[item.provinsi] = (grouped[key].provMap[item.provinsi] || 0) + item.jumlah;
@@ -1305,7 +1751,7 @@
           const coord = CITY_COORDS[c.key];
           const topProv = Object.entries(c.provMap).sort((a, b) => b[1] - a[1])[0][0];
           const r = calcRadius(c.jumlah, maxVal, 4, 24);
-          const pctDN = ((c.jumlah / totalDN) * 100).toFixed(2);
+          const pctDN = round2((c.jumlah / denomDN) * 100);
 
           L.circleMarker(coord, {
             radius: r,
@@ -1316,8 +1762,9 @@
           })
             .bindTooltip(`${SPS.escapeHtml(c.label)}: ${SPS.fmtNum(c.jumlah)} mhs`, { direction: "top" })
             .bindPopup(`
-              <div style="min-width:180px">
+              <div style="min-width:185px">
                 <strong>${SPS.escapeHtml(c.label)}</strong><br/>
+                <span style="font-size:11px;color:#64748b">${SPS.escapeHtml(range.label)}</span><br/>
                 Provinsi utama: ${SPS.escapeHtml(topProv)}<br/>
                 Jumlah: <b>${SPS.fmtNum(c.jumlah)}</b> mahasiswa (${pctDN}% DN)
               </div>
@@ -1325,23 +1772,23 @@
             .addTo(indoLayer);
         });
 
-        const pctCovered = ((totalMatchedMhs / totalDN) * 100).toFixed(1);
+        const pctCovered = totalDN > 0 ? ((totalMatchedMhs / totalDN) * 100).toFixed(1) : "0";
         document.getElementById("indoMapInfo").textContent =
-          `Mode Titik Kab/Kota — ${cities.length} titik kota terpetakan (${SPS.fmtNum(totalMatchedMhs)} mhs)`;
+          `Mode Titik Kab/Kota (${range.label}) — ${cities.length} titik kota terpetakan (${SPS.fmtNum(totalMatchedMhs)} mhs)`;
         document.getElementById("indoMapFootnote").textContent =
-          `Mencakup ${pctCovered}% dari mahasiswa dalam negeri (ejaan ganda seperti Kab. Magelang/Megelang otomatis disatukan di titik peta).${unmatchedEntries > 0 ? ` Sebanyak ${unmatchedEntries} entri kecil/belum terdefinisi tidak diplot.` : ""}`;
+          `Mencakup ${pctCovered}% dari mahasiswa dalam negeri pada periode dipilih (ejaan ganda otomatis disatukan di titik peta).${unmatchedEntries > 0 ? ` Sebanyak ${unmatchedEntries} entri kecil/belum terdefinisi tidak diplot.` : ""}`;
       }
     }
 
     function renderWorldMap() {
-      if (!DATA || !worldLayer) return;
+      if (!DATA || !LN_FILTERED || !worldLayer) return;
       worldLayer.clearLayers();
-      const list = DATA.byNegara || [];
-      const maxVal = Math.max(1, ...list.map(n => n.jumlah));
+      const { range, totalLN, byNegara } = LN_FILTERED;
+      const maxVal = Math.max(1, ...byNegara.map(n => n.jumlah));
       const coordsUsed = [];
       let unmapped = 0;
 
-      list.forEach(n => {
+      byNegara.forEach(n => {
         const key = n.negara.toLowerCase().trim();
         const coord = COUNTRY_COORDS[key];
         if (!coord) {
@@ -1366,9 +1813,10 @@
           .bindPopup(`
             <div style="min-width:210px;max-width:270px">
               <strong style="font-size:13px">${SPS.escapeHtml(n.negara)}</strong><br/>
+              <span style="font-size:11px;color:#64748b">${SPS.escapeHtml(range.label)}</span><br/>
               Jumlah: <b>${SPS.fmtNum(n.jumlah)}</b> mahasiswa<br/>
               Porsi Luar Negeri: <b>${n.persentase}%</b><br/>
-              Porsi Total Kampus: <b>${n.persentaseTotal}%</b>
+              Porsi Total Angkatan: <b>${n.persentaseTotal}%</b>
               ${prodiHtml ? `
                 <div style="margin-top:6px;padding-top:6px;border-top:1px solid #e2e8f0;">
                   <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#0f766e;margin-bottom:2px;">Program Studi</div>
@@ -1382,24 +1830,31 @@
 
       if (coordsUsed.length > 0) {
         worldBounds = L.latLngBounds(coordsUsed);
-        worldMap.fitBounds(worldBounds, { padding: [30, 30] });
+        worldMap.fitBounds(worldBounds, { padding: [35, 35], maxZoom: 5 });
+      } else {
+        worldBounds = null;
+        worldMap.setView([18, 52], 2);
       }
 
       document.getElementById("worldMapInfo").textContent =
-        `Menampilkan ${coordsUsed.length} negara asal (${SPS.fmtNum(DATA.totalLuarNegeri)} mahasiswa internasional)`;
+        coordsUsed.length > 0
+          ? `Menampilkan ${coordsUsed.length} negara asal (${SPS.fmtNum(totalLN)} mahasiswa internasional • ${range.label})`
+          : `Tidak ada mahasiswa internasional pada ${range.label}.`;
       document.getElementById("worldMapFootnote").textContent =
-        unmapped > 0
-          ? `${unmapped} negara belum memiliki koordinat di kamus peta.`
-          : "Seluruh negara asal mahasiswa internasional terpetakan 100%. Klik titik untuk melihat rincian program studi.";
+        coordsUsed.length === 0
+          ? "Silakan pilih rentang tahun angkatan lain atau klik Reset untuk melihat seluruh angkatan."
+          : unmapped > 0
+            ? `${unmapped} negara belum memiliki koordinat di kamus peta.`
+            : "Seluruh negara asal mahasiswa internasional terpetakan 100%. Klik titik untuk melihat rincian program studi.";
     }
 
     // ------------------------------------------------------------------------
     // BAGIAN 1: GRAFIK & TABEL DALAM NEGERI
     // ------------------------------------------------------------------------
     function renderTopProvChart() {
-      if (!DATA) return;
+      if (!DN_FILTERED) return;
       const hideJateng = document.getElementById("toggleHideJateng").checked;
-      const list = (DATA.byProvinsi || [])
+      const list = DN_FILTERED.byProvinsi
         .filter(p => !(hideJateng && p.provinsi.toLowerCase() === "jawa tengah"))
         .slice(0, 15);
 
@@ -1417,16 +1872,18 @@
           indexAxis: "y",
           responsive: true,
           maintainAspectRatio: false,
-          plugins: { legend: { display: false } }
+          plugins: { legend: { display: false } },
+          scales: { x: { beginAtZero: true, ticks: { precision: 0 } } }
         }
       });
     }
 
     function renderProvinsiTable() {
-      if (!DATA) return;
+      if (!DN_FILTERED) return;
       const q = document.getElementById("searchProvinsi").value.trim().toLowerCase();
-      const rows = (DATA.byProvinsi || []).filter(p => p.provinsi.toLowerCase().includes(q));
-      document.getElementById("lblCountProv").textContent = `Menampilkan ${rows.length} provinsi dalam negeri`;
+      const rows = DN_FILTERED.byProvinsi.filter(p => p.provinsi.toLowerCase().includes(q));
+      document.getElementById("lblCountProv").textContent =
+        `Menampilkan ${rows.length} provinsi dalam negeri (${DN_FILTERED.range.label})`;
 
       document.getElementById("tbodyProvinsi").innerHTML = rows.map((r, i) => `
         <tr class="hover:bg-slate-50">
@@ -1436,15 +1893,15 @@
           <td class="px-3 py-2 text-right font-semibold text-sky-700">${r.persentase}%</td>
           <td class="px-3 py-2 text-right text-slate-500">${r.persentaseTotal}%</td>
         </tr>
-      `).join("") || `<tr><td colspan="5" class="px-3 py-6 text-center text-slate-400">Provinsi tidak ditemukan.</td></tr>`;
+      `).join("") || `<tr><td colspan="5" class="px-3 py-6 text-center text-slate-400">Provinsi tidak ditemukan pada periode yang dipilih.</td></tr>`;
     }
 
     // ------------------------------------------------------------------------
     // BAGIAN 2: GRAFIK & TABEL NEGARA + PRODI LUAR NEGERI
     // ------------------------------------------------------------------------
     function renderNegaraChart() {
-      if (!DATA) return;
-      const list = (DATA.byNegara || []).slice(0, 10);
+      if (!LN_FILTERED) return;
+      const list = LN_FILTERED.byNegara.slice(0, 10);
       makeChart("chartNegara", {
         type: "bar",
         data: {
@@ -1459,21 +1916,23 @@
           indexAxis: "y",
           responsive: true,
           maintainAspectRatio: false,
-          plugins: { legend: { display: false } }
+          plugins: { legend: { display: false } },
+          scales: { x: { beginAtZero: true, ticks: { precision: 0 } } }
         }
       });
     }
 
     function renderNegaraTable() {
-      if (!DATA) return;
+      if (!LN_FILTERED) return;
       const q = document.getElementById("searchNegara").value.trim().toLowerCase();
-      const rows = (DATA.byNegara || []).filter(n => {
+      const rows = LN_FILTERED.byNegara.filter(n => {
         if (!q) return true;
         const inNegara = n.negara.toLowerCase().includes(q);
         const inProdi = (n.prodiList || []).some(p => p.label.toLowerCase().includes(q));
         return inNegara || inProdi;
       });
-      document.getElementById("lblCountNegara").textContent = `Menampilkan ${rows.length} negara asal`;
+      document.getElementById("lblCountNegara").textContent =
+        `Menampilkan ${rows.length} negara asal (${LN_FILTERED.range.label})`;
 
       document.getElementById("tbodyNegara").innerHTML = rows.map((r, i) => {
         const prodiSummary = (r.prodiList || [])
@@ -1492,14 +1951,14 @@
             <td class="px-3 py-2 text-right text-slate-500">${r.persentaseTotal}%</td>
           </tr>
         `;
-      }).join("") || `<tr><td colspan="5" class="px-3 py-6 text-center text-slate-400">Negara atau prodi tidak ditemukan.</td></tr>`;
+      }).join("") || `<tr><td colspan="5" class="px-3 py-6 text-center text-slate-400">Tidak ada mahasiswa internasional pada periode atau pencarian ini.</td></tr>`;
     }
 
     function getFilteredProdiLN() {
-      if (!DATA) return [];
+      if (!LN_FILTERED) return [];
       const jenjang = document.getElementById("filterJenjangProdiLN").value;
       const q = document.getElementById("searchProdiLN").value.trim().toLowerCase();
-      return (DATA.byProdiLuarNegeri || []).filter(item => {
+      return LN_FILTERED.byProdiLuarNegeri.filter(item => {
         if (jenjang !== "ALL" && item.jenjang !== jenjang) return false;
         if (!q) return true;
         const inProdi = item.prodi.toLowerCase().includes(q) || item.jenjang.toLowerCase().includes(q);
@@ -1509,21 +1968,17 @@
     }
 
     function renderProdiLNSection() {
-      if (!DATA) return;
-      const rawList = DATA.byProdiLuarNegeri || [];
+      if (!LN_FILTERED) return;
       const rows = getFilteredProdiLN();
       const totalMhs = rows.reduce((s, r) => s + r.jumlah, 0);
       const totalS2 = rows.filter(r => r.jenjang === "S2").reduce((s, r) => s + r.jumlah, 0);
       const totalS3 = rows.filter(r => r.jenjang === "S3").reduce((s, r) => s + r.jumlah, 0);
       const uniqueProdi = new Set(rows.map(r => r.prodi)).size;
 
-      if (rawList.length === 0) {
-        document.getElementById("lblCountProdiLN").textContent =
-          "Data rincian prodi luar negeri belum tersedia dari API.";
-      } else {
-        document.getElementById("lblCountProdiLN").textContent =
-          `Menampilkan ${rows.length} program (${uniqueProdi} prodi unik) • ${SPS.fmtNum(totalMhs)} mahasiswa internasional`;
-      }
+      document.getElementById("lblCountProdiLN").textContent =
+        rows.length > 0
+          ? `Menampilkan ${rows.length} program (${uniqueProdi} prodi unik) • ${SPS.fmtNum(totalMhs)} mhs • ${LN_FILTERED.range.label}`
+          : `Tidak ada data prodi luar negeri pada ${LN_FILTERED.range.label}.`;
 
       document.getElementById("legendJenjangProdiLN").innerHTML = `
         <span class="inline-flex items-center gap-1.5">
@@ -1562,10 +2017,7 @@
             }
           },
           scales: {
-            x: {
-              beginAtZero: true,
-              ticks: { precision: 0 }
-            }
+            x: { beginAtZero: true, ticks: { precision: 0 } }
           }
         }
       });
@@ -1600,33 +2052,34 @@
     }
 
     // ------------------------------------------------------------------------
-    // EKSPOR CSV TERPISAH
+    // EKSPOR CSV TERFILTER
     // ------------------------------------------------------------------------
     function exportProvinsiCSV() {
-      if (!DATA) return;
-      const headers = ["No", "Provinsi Dalam Negeri", "Jumlah Mahasiswa", "Persentase DN (%)", "Persentase Total (%)"];
-      const rows = (DATA.byProvinsi || []).map((r, i) => [i + 1, r.provinsi, r.jumlah, r.persentase, r.persentaseTotal]);
-      SPS.exportCSV("Sebaran_Provinsi_Dalam_Negeri_SPS_UNNES.csv", headers, rows);
+      if (!DN_FILTERED) return;
+      const headers = ["No", "Rentang Angkatan", "Provinsi Dalam Negeri", "Jumlah Mahasiswa", "Persentase DN (%)", "Persentase Total Angkatan (%)"];
+      const rows = DN_FILTERED.byProvinsi.map((r, i) => [i + 1, DN_FILTERED.range.label, r.provinsi, r.jumlah, r.persentase, r.persentaseTotal]);
+      SPS.exportCSV(`Sebaran_Provinsi_DN_${DN_FILTERED.range.fileTag}_SPS_UNNES.csv`, headers, rows);
     }
 
     function exportNegaraCSV() {
-      if (!DATA) return;
-      const headers = ["No", "Negara Asal", "Jumlah Mahasiswa", "Persentase LN (%)", "Persentase Total (%)", "Rincian Program Studi"];
-      const rows = (DATA.byNegara || []).map((r, i) => {
+      if (!LN_FILTERED) return;
+      const headers = ["No", "Rentang Angkatan", "Negara Asal", "Jumlah Mahasiswa", "Persentase LN (%)", "Persentase Total Angkatan (%)", "Rincian Program Studi"];
+      const rows = LN_FILTERED.byNegara.map((r, i) => {
         const prodiText = (r.prodiList || []).map(p => `${p.label} (${p.jumlah})`).join("; ");
-        return [i + 1, r.negara, r.jumlah, r.persentase, r.persentaseTotal, prodiText];
+        return [i + 1, LN_FILTERED.range.label, r.negara, r.jumlah, r.persentase, r.persentaseTotal, prodiText];
       });
-      SPS.exportCSV("Sebaran_Negara_Luar_Negeri_SPS_UNNES.csv", headers, rows);
+      SPS.exportCSV(`Sebaran_Negara_LN_${LN_FILTERED.range.fileTag}_SPS_UNNES.csv`, headers, rows);
     }
 
     function exportProdiLNCSV() {
-      if (!DATA) return;
-      const headers = ["No", "Program Studi", "Jenjang", "Jumlah Mahasiswa LN", "Persentase LN (%)", "Rincian Asal Negara"];
-      const rows = (DATA.byProdiLuarNegeri || []).map((r, i) => {
+      if (!LN_FILTERED) return;
+      const list = getFilteredProdiLN();
+      const headers = ["No", "Rentang Angkatan", "Program Studi", "Jenjang", "Jumlah Mahasiswa LN", "Persentase LN (%)", "Rincian Asal Negara"];
+      const rows = list.map((r, i) => {
         const negaraText = (r.negaraList || []).map(n => `${n.negara} (${n.jumlah})`).join("; ");
-        return [i + 1, r.prodi, r.jenjang, r.jumlah, r.persentase, negaraText];
+        return [i + 1, LN_FILTERED.range.label, r.prodi, r.jenjang, r.jumlah, r.persentase, negaraText];
       });
-      SPS.exportCSV("Prodi_Mahasiswa_Luar_Negeri_SPS_UNNES.csv", headers, rows);
+      SPS.exportCSV(`Prodi_Mahasiswa_LN_${LN_FILTERED.range.fileTag}_SPS_UNNES.csv`, headers, rows);
     }
   </script>
 </body>
