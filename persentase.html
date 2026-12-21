@@ -3,12 +3,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sebaran Provinsi — SPS UNNES</title>
+  <title>Sebaran Provinsi &amp; Negara — SPS UNNES</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <!-- Leaflet.js untuk Peta Interaktif (Gratis, tanpa API Key) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="config.js"></script>
   <style>
     body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .leaflet-container { font-family: 'Inter', system-ui, -apple-system, sans-serif; z-index: 10; }
+    .map-mode-btn.active {
+      background-color: #1e3a8a;
+      color: #ffffff;
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 p-4 sm:p-6">
@@ -17,12 +25,18 @@
     <!-- HEADER BAR -->
     <div class="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h2 class="font-bold text-base sm:text-lg text-slate-800">Sebaran Asal Provinsi &amp; Profil Mahasiswa</h2>
+        <h2 class="font-bold text-base sm:text-lg text-slate-800">Sebaran Mahasiswa Dalam Negeri &amp; Luar Negeri</h2>
         <p id="lastUpdated" class="text-xs text-slate-500 mt-0.5">Memuat pembaruan data...</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <button onclick="exportProvinsiCSV()" class="bg-emerald-700 hover:bg-emerald-600 text-white text-xs sm:text-sm font-medium px-3.5 py-1.5 rounded-lg transition">
+        <a href="#sectionLuarNegeri" class="bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-xs sm:text-sm font-medium px-3 py-1.5 rounded-lg transition">
+          Loncat ke Luar Negeri
+        </a>
+        <button onclick="exportProvinsiCSV()" class="bg-blue-900 hover:bg-blue-800 text-white text-xs sm:text-sm font-medium px-3.5 py-1.5 rounded-lg transition">
           Ekspor CSV Provinsi
+        </button>
+        <button onclick="exportNegaraCSV()" class="bg-teal-700 hover:bg-teal-600 text-white text-xs sm:text-sm font-medium px-3.5 py-1.5 rounded-lg transition">
+          Ekspor CSV Negara
         </button>
       </div>
     </div>
@@ -30,12 +44,12 @@
     <!-- LOADING -->
     <div id="loadingBox" class="bg-white rounded-xl border border-slate-200 p-10 text-center shadow-sm">
       <div class="inline-block w-8 h-8 border-4 border-blue-900 border-t-transparent rounded-full animate-spin mb-3"></div>
-      <p class="text-slate-600 font-medium">Mengambil data MasterData Mahasiswa &amp; Provinsi...</p>
+      <p class="text-slate-600 font-medium">Mengambil data sebaran provinsi, kota &amp; negara...</p>
     </div>
 
     <!-- ERROR -->
     <div id="errorBox" class="hidden bg-rose-50 border border-rose-200 text-rose-800 rounded-xl p-6">
-      <h2 class="font-bold text-base mb-1">Gagal Memuat Data Sebaran Provinsi</h2>
+      <h2 class="font-bold text-base mb-1">Gagal Memuat Data Sebaran</h2>
       <p id="errorMessage" class="text-sm"></p>
       <button onclick="loadData()" class="mt-3 text-xs bg-rose-700 text-white px-4 py-2 rounded-lg hover:bg-rose-600">
         Coba Lagi
@@ -44,109 +58,949 @@
 
     <!-- KONTEN UTAMA -->
     <div id="contentBox" class="hidden space-y-6">
-      <!-- 4 KARTU KPI -->
+
+      <!-- 4 KARTU KPI TERPISAH DN vs LN -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <p class="text-xs font-semibold uppercase text-slate-400">Total Mahasiswa</p>
+          <p class="text-xs font-semibold uppercase text-slate-400">Total Seluruh Mahasiswa</p>
           <p id="kpiTotalMhs" class="text-2xl font-bold text-blue-950 mt-1">-</p>
-          <p class="text-xs text-slate-500 mt-1">Tercatat di MasterData</p>
+          <p id="kpiTotalSub" class="text-xs text-slate-500 mt-1">Tercatat di MasterData</p>
+        </div>
+        <div class="bg-white p-5 rounded-xl border border-sky-200 shadow-sm">
+          <p class="text-xs font-semibold uppercase text-sky-600">Mahasiswa Dalam Negeri</p>
+          <p id="kpiTotalDN" class="text-2xl font-bold text-sky-700 mt-1">-</p>
+          <p id="kpiTotalProv" class="text-xs text-slate-500 mt-1">-</p>
+        </div>
+        <div class="bg-white p-5 rounded-xl border border-teal-200 shadow-sm">
+          <p class="text-xs font-semibold uppercase text-teal-600">Mahasiswa Luar Negeri</p>
+          <p id="kpiTotalLN" class="text-2xl font-bold text-teal-700 mt-1">-</p>
+          <p id="kpiTotalNegara" class="text-xs text-slate-500 mt-1">-</p>
         </div>
         <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <p class="text-xs font-semibold uppercase text-slate-400">Cakupan Wilayah</p>
-          <p id="kpiTotalProv" class="text-2xl font-bold text-sky-700 mt-1">-</p>
-          <p id="kpiLuarNegeri" class="text-xs text-slate-500 mt-1">-</p>
-        </div>
-        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <p class="text-xs font-semibold uppercase text-slate-400">Provinsi Terbanyak</p>
+          <p class="text-xs font-semibold uppercase text-slate-400">Provinsi Terbanyak (DN)</p>
           <p id="kpiTopProv" class="text-xl font-bold text-emerald-700 mt-1 truncate">-</p>
           <p id="kpiTopProvSub" class="text-xs text-slate-500 mt-1">-</p>
         </div>
-        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <p class="text-xs font-semibold uppercase text-slate-400">Program Studi Tercatat</p>
-          <p id="kpiTotalProdi" class="text-2xl font-bold text-amber-600 mt-1">-</p>
-          <p id="kpiJenjangRingkas" class="text-xs text-slate-500 mt-1">-</p>
-        </div>
       </div>
 
-      <!-- GRAFIK SEBARAN PROVINSI UTAMA + TOGGLE JATENG -->
-      <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <div>
-            <h3 class="font-bold text-slate-800">15 Provinsi Asal Mahasiswa Terbanyak</h3>
-            <p class="text-xs text-slate-400">Aktifkan tombol di kanan untuk melihat skala provinsi di luar Jawa Tengah secara lebih jelas</p>
+      <!-- ================================================================ -->
+      <!-- BAGIAN 1: KHUSUS DALAM NEGERI (INDONESIA)                        -->
+      <!-- ================================================================ -->
+      <section class="space-y-6">
+        <div class="flex items-center gap-2 border-b border-slate-200 pb-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-sky-600"></span>
+          <h3 class="font-bold text-base text-blue-950">Bagian 1: Mahasiswa Dalam Negeri (Indonesia)</h3>
+          <span class="text-xs text-slate-500">— tidak termasuk mahasiswa luar negeri</span>
+        </div>
+
+        <!-- PETA INTERAKTIF INDONESIA (PROVINSI & KAB/KOTA) -->
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h4 class="font-bold text-slate-800">Peta Sebaran Titik Provinsi &amp; Kabupaten/Kota</h4>
+              <p id="indoMapInfo" class="text-xs text-slate-500 mt-0.5">Klik titik pada peta untuk melihat detail jumlah mahasiswa</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="inline-flex rounded-lg border border-slate-300 overflow-hidden text-xs font-medium">
+                <button id="btnModeProv" onclick="setIndoMapMode('provinsi')" class="map-mode-btn active px-3 py-1.5 bg-white text-slate-700 transition">
+                  Titik Provinsi
+                </button>
+                <button id="btnModeKota" onclick="setIndoMapMode('kota')" class="map-mode-btn px-3 py-1.5 bg-white text-slate-700 border-l border-slate-300 transition">
+                  Titik Kab/Kota
+                </button>
+              </div>
+              <select id="indoMapFilter" onchange="renderIndoMap()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white text-slate-700">
+                <option value="ALL">Tampilkan Semua</option>
+                <option value="NO_JATENG">Sembunyikan Jawa Tengah</option>
+                <option value="NO_SEMARANG">Sembunyikan Kota Semarang (mode kota)</option>
+              </select>
+              <button onclick="resetIndoMapView()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg transition">
+                Reset Zoom
+              </button>
+            </div>
           </div>
-          <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg transition">
-            <input id="toggleHideJateng" type="checkbox" onchange="renderTopProvChart()" class="rounded text-blue-900 focus:ring-blue-900" />
-            <span>Sembunyikan Jawa Tengah</span>
-          </label>
-        </div>
-        <div class="h-80"><canvas id="chartTopProv"></canvas></div>
-      </div>
 
-      <!-- 3 GRAFIK DONAT: STATUS, BIAYA, JENJANG -->
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <h3 class="font-bold text-slate-800 mb-3">Status Mahasiswa</h3>
-          <div class="h-64"><canvas id="chartStatus"></canvas></div>
+          <div id="mapIndonesia" class="w-full h-[420px] rounded-xl border border-slate-200 bg-slate-100"></div>
+          <p id="indoMapFootnote" class="text-[11px] text-slate-400"></p>
         </div>
-        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <h3 class="font-bold text-slate-800 mb-3">Sumber Biaya</h3>
-          <div class="h-64"><canvas id="chartBiaya"></canvas></div>
-        </div>
-        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <h3 class="font-bold text-slate-800 mb-3">Komposisi Jenjang</h3>
-          <div class="h-64"><canvas id="chartJenjang"></canvas></div>
-        </div>
-      </div>
 
-      <!-- GRAFIK ANGKATAN & TOP PRODI -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <h3 class="font-bold text-slate-800 mb-3">Jumlah Mahasiswa Masuk per Angkatan</h3>
-          <div class="h-72"><canvas id="chartAngkatan"></canvas></div>
-        </div>
-        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <h3 class="font-bold text-slate-800 mb-3">10 Program Studi dengan Mahasiswa Terbanyak</h3>
-          <div class="h-72"><canvas id="chartTopProdi"></canvas></div>
-        </div>
-      </div>
-
-      <!-- TABEL REKAP PROVINSI -->
-      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
-        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <div>
-            <h3 class="font-bold text-slate-800">Rekap Persentase Mahasiswa per Provinsi</h3>
-            <p id="lblCountProv" class="text-xs text-slate-500 mt-0.5"></p>
+        <!-- GRAFIK & TABEL PROVINSI DALAM NEGERI -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h4 class="font-bold text-slate-800">15 Provinsi Terbanyak (Dalam Negeri)</h4>
+                <p class="text-xs text-slate-400">Skala provinsi luar Jateng lebih jelas bila Jateng disembunyikan</p>
+              </div>
+              <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg transition">
+                <input id="toggleHideJateng" type="checkbox" onchange="renderTopProvChart()" class="rounded text-blue-900 focus:ring-blue-900" />
+                <span>Sembunyikan Jawa Tengah</span>
+              </label>
+            </div>
+            <div class="h-80"><canvas id="chartTopProv"></canvas></div>
           </div>
-          <input
-            id="searchProvinsi"
-            oninput="renderProvinsiTable()"
-            type="text"
-            placeholder="Cari nama provinsi..."
-            class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm w-full sm:w-64 focus:outline-none focus:ring-2 focus:ring-blue-900"
-          />
+
+          <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 flex flex-col">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h4 class="font-bold text-slate-800">Rekap Provinsi Dalam Negeri</h4>
+                <p id="lblCountProv" class="text-xs text-slate-500 mt-0.5"></p>
+              </div>
+              <input
+                id="searchProvinsi"
+                oninput="renderProvinsiTable()"
+                type="text"
+                placeholder="Cari provinsi..."
+                class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs w-44 focus:outline-none focus:ring-2 focus:ring-blue-900"
+              />
+            </div>
+            <div class="overflow-auto h-80 border border-slate-100 rounded-lg">
+              <table class="w-full text-xs sm:text-sm text-left">
+                <thead class="bg-slate-100 text-slate-600 text-[11px] uppercase sticky top-0">
+                  <tr>
+                    <th class="px-3 py-2.5 w-10">#</th>
+                    <th class="px-3 py-2.5">Provinsi</th>
+                    <th class="px-3 py-2.5 text-right">Jumlah</th>
+                    <th class="px-3 py-2.5 text-right">% DN</th>
+                    <th class="px-3 py-2.5 text-right">% Total</th>
+                  </tr>
+                </thead>
+                <tbody id="tbodyProvinsi" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
         </div>
-        <div class="overflow-x-auto max-h-[460px] border border-slate-100 rounded-lg">
-          <table class="w-full text-sm text-left">
-            <thead class="bg-slate-100 text-slate-600 text-xs uppercase sticky top-0">
-              <tr>
-                <th class="px-4 py-3 w-12">#</th>
-                <th class="px-4 py-3">Provinsi</th>
-                <th class="px-4 py-3 text-right">Jumlah Mahasiswa</th>
-                <th class="px-4 py-3 text-right">Persentase</th>
-                <th class="px-4 py-3 w-48">Proporsi</th>
-              </tr>
-            </thead>
-            <tbody id="tbodyProvinsi" class="divide-y divide-slate-100"></tbody>
-          </table>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- BAGIAN 2: KHUSUS LUAR NEGERI (INTERNASIONAL)                     -->
+      <!-- ================================================================ -->
+      <section id="sectionLuarNegeri" class="space-y-6 pt-2">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-teal-200 pb-2">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-teal-600"></span>
+            <h3 class="font-bold text-base text-teal-900">Bagian 2: Khusus Mahasiswa Luar Negeri (Internasional)</h3>
+            <span id="badgeLNCount" class="text-xs bg-teal-100 text-teal-800 font-semibold px-2.5 py-0.5 rounded-full"></span>
+          </div>
         </div>
-      </div>
+
+        <!-- PETA DUNIA INTERAKTIF -->
+        <div class="bg-white p-5 rounded-xl border border-teal-200 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 class="font-bold text-slate-800">Peta Dunia Asal Negara Mahasiswa Internasional</h4>
+              <p id="worldMapInfo" class="text-xs text-slate-500 mt-0.5">Klik titik negara untuk melihat jumlah dan persentase</p>
+            </div>
+            <button onclick="resetWorldMapView()" class="text-xs bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 px-3 py-1.5 rounded-lg transition">
+              Reset Zoom Dunia
+            </button>
+          </div>
+          <div id="mapWorld" class="w-full h-[380px] rounded-xl border border-slate-200 bg-slate-100"></div>
+          <p id="worldMapFootnote" class="text-[11px] text-slate-400"></p>
+        </div>
+
+        <!-- GRAFIK & TABEL NEGARA LUAR NEGERI -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white p-5 rounded-xl border border-teal-200 shadow-sm">
+            <h4 class="font-bold text-slate-800 mb-1">10 Negara Asal Terbanyak</h4>
+            <p class="text-xs text-slate-400 mb-3">Distribusi mahasiswa internasional SPS UNNES</p>
+            <div class="h-80"><canvas id="chartNegara"></canvas></div>
+          </div>
+
+          <div class="bg-white rounded-xl border border-teal-200 shadow-sm p-5 flex flex-col">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h4 class="font-bold text-slate-800">Daftar Lengkap Negara Asal</h4>
+                <p id="lblCountNegara" class="text-xs text-slate-500 mt-0.5"></p>
+              </div>
+              <input
+                id="searchNegara"
+                oninput="renderNegaraTable()"
+                type="text"
+                placeholder="Cari negara..."
+                class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs w-44 focus:outline-none focus:ring-2 focus:ring-teal-700"
+              />
+            </div>
+            <div class="overflow-auto h-80 border border-slate-100 rounded-lg">
+              <table class="w-full text-xs sm:text-sm text-left">
+                <thead class="bg-teal-50 text-teal-900 text-[11px] uppercase sticky top-0">
+                  <tr>
+                    <th class="px-3 py-2.5 w-10">#</th>
+                    <th class="px-3 py-2.5">Negara</th>
+                    <th class="px-3 py-2.5 text-right">Jumlah</th>
+                    <th class="px-3 py-2.5 text-right">% LN</th>
+                    <th class="px-3 py-2.5 text-right">% Total</th>
+                  </tr>
+                </thead>
+                <tbody id="tbodyNegara" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- BAGIAN 3: PROFIL UMUM MAHASISWA (STATUS, BIAYA, JENJANG, PRODI)  -->
+      <!-- ================================================================ -->
+      <section class="space-y-6 pt-2">
+        <div class="flex items-center gap-2 border-b border-slate-200 pb-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+          <h3 class="font-bold text-base text-slate-800">Bagian 3: Profil Umum Mahasiswa (Gabungan DN &amp; LN)</h3>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+            <h4 class="font-bold text-slate-800 mb-3">Status Mahasiswa</h4>
+            <div class="h-64"><canvas id="chartStatus"></canvas></div>
+          </div>
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+            <h4 class="font-bold text-slate-800 mb-3">Sumber Biaya</h4>
+            <div class="h-64"><canvas id="chartBiaya"></canvas></div>
+          </div>
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+            <h4 class="font-bold text-slate-800 mb-3">Komposisi Jenjang</h4>
+            <div class="h-64"><canvas id="chartJenjang"></canvas></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+            <h4 class="font-bold text-slate-800 mb-3">Jumlah Mahasiswa Masuk per Angkatan</h4>
+            <div class="h-72"><canvas id="chartAngkatan"></canvas></div>
+          </div>
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+            <h4 class="font-bold text-slate-800 mb-3">10 Program Studi dengan Mahasiswa Terbanyak</h4>
+            <div class="h-72"><canvas id="chartTopProdi"></canvas></div>
+          </div>
+        </div>
+      </section>
+
     </div>
   </div>
 
   <script>
     let DATA = null;
     const CHARTS = {};
+    let indoMap = null;
+    let indoLayer = null;
+    let indoMapMode = "provinsi";
+    let worldMap = null;
+    let worldLayer = null;
+    let worldBounds = null;
+
+    // ------------------------------------------------------------------------
+    // KAMUS KOORDINAT: 34 PROVINSI INDONESIA
+    // ------------------------------------------------------------------------
+    const PROVINCE_COORDS = {
+      "aceh": [4.6951, 96.7494],
+      "sumatera utara": [2.1154, 99.5451],
+      "sumatera barat": [-0.7399, 100.8000],
+      "riau": [0.2933, 101.7068],
+      "kepulauan riau": [0.9167, 104.4500],
+      "jambi": [-1.4852, 102.4381],
+      "sumatera selatan": [-3.3194, 104.9144],
+      "kepulauan bangka belitung": [-2.7411, 106.4406],
+      "bengkulu": [-3.5778, 102.3464],
+      "lampung": [-4.5586, 105.4068],
+      "banten": [-6.4058, 106.0640],
+      "jakarta": [-6.2088, 106.8456],
+      "dki jakarta": [-6.2088, 106.8456],
+      "jawa barat": [-6.9175, 107.6191],
+      "jawa tengah": [-7.1509, 110.1403],
+      "yogyakarta": [-7.7956, 110.3695],
+      "di yogyakarta": [-7.7956, 110.3695],
+      "jawa timur": [-7.5361, 112.2384],
+      "bali": [-8.3405, 115.0920],
+      "nusa tenggara barat": [-8.6529, 117.3616],
+      "nusa tenggara timur": [-8.6574, 121.0794],
+      "kalimantan barat": [-0.2788, 111.4753],
+      "kalimantan tengah": [-1.6815, 113.3824],
+      "kalimantan selatan": [-3.0926, 115.2838],
+      "kalimantan timur": [0.5387, 116.4194],
+      "kalimantan utara": [3.0731, 116.0414],
+      "sulawesi utara": [0.6247, 123.9750],
+      "sulawesi tengah": [-1.4300, 121.4456],
+      "sulawesi selatan": [-3.6688, 119.9741],
+      "sulawesi tenggara": [-4.1449, 122.1746],
+      "gorontalo": [0.6999, 122.4467],
+      "sulawesi barat": [-2.8441, 119.2321],
+      "maluku": [-3.2385, 130.1453],
+      "maluku utara": [1.5710, 127.8088],
+      "papua barat": [-1.3361, 133.1747],
+      "papua": [-4.2699, 138.0804]
+    };
+
+    // ------------------------------------------------------------------------
+    // KAMUS KOORDINAT: 21 NEGARA ASAL (+ ALIAS EJAAN)
+    // ------------------------------------------------------------------------
+    const COUNTRY_COORDS = {
+      "libya": [26.3351, 17.2283],
+      "afghanistan": [33.9391, 67.7100],
+      "timor leste": [-8.8742, 125.7275],
+      "thailand": [15.8700, 100.9925],
+      "azerbaijan": [40.1431, 47.5769],
+      "korea selatan": [35.9078, 127.7669],
+      "south korea": [35.9078, 127.7669],
+      "kyrgyzstan": [41.2044, 74.7661],
+      "turkmenistan": [38.9697, 59.5563],
+      "belanda": [52.1326, 5.2913],
+      "netherlands": [52.1326, 5.2913],
+      "philipina": [12.8797, 121.7740],
+      "filipina": [12.8797, 121.7740],
+      "philippines": [12.8797, 121.7740],
+      "italy": [41.8719, 12.5674],
+      "italia": [41.8719, 12.5674],
+      "pakistan": [30.3753, 69.3451],
+      "nigeria": [9.0820, 8.6753],
+      "mesir": [26.8206, 30.8025],
+      "egypt": [26.8206, 30.8025],
+      "ukraina": [48.3794, 31.1656],
+      "ukraine": [48.3794, 31.1656],
+      "uganda": [1.3733, 32.2903],
+      "mozambique": [-18.6657, 35.5296],
+      "mozambik": [-18.6657, 35.5296],
+      "china": [35.8617, 104.1954],
+      "tiongkok": [35.8617, 104.1954],
+      "malaysia": [4.2105, 101.9758],
+      "republik persatuan tanzania": [-6.3690, 34.8888],
+      "tanzania": [-6.3690, 34.8888],
+      "republic of yemen": [15.5527, 48.5164],
+      "yemen": [15.5527, 48.5164],
+      "yaman": [15.5527, 48.5164]
+    };
+
+    // ------------------------------------------------------------------------
+    // KAMUS KOORDINAT: KABUPATEN / KOTA INDONESIA (MEMCAKUP SELURUH KOTA UTAMA)
+    // ------------------------------------------------------------------------
+    const CITY_COORDS = {
+      // Jawa Tengah
+      "kota semarang": [-6.9932, 110.4203],
+      "kab. semarang": [-7.1397, 110.4050],
+      "kab. kudus": [-6.8048, 110.8405],
+      "kab. brebes": [-6.8731, 109.0422],
+      "kab. demak": [-6.8944, 110.6383],
+      "kab. pati": [-6.7559, 111.0380],
+      "kab. tegal": [-6.9896, 109.1394],
+      "kota tegal": [-6.8694, 109.1402],
+      "kab. jepara": [-6.5888, 110.6684],
+      "kab. kendal": [-6.9255, 110.2038],
+      "kab. pemalang": [-6.8906, 109.3808],
+      "kota pemalang": [-6.8906, 109.3808],
+      "kab. rembang": [-6.7086, 111.3418],
+      "kab. grobogan": [-7.0868, 110.9228],
+      "kab. pekalongan": [-7.0247, 109.5912],
+      "kota pekalongan": [-6.8886, 109.6753],
+      "kab. batang": [-6.9080, 109.7305],
+      "kab. blora": [-6.9698, 111.4184],
+      "kab. banyumas": [-7.4244, 109.2396],
+      "kab. temanggung": [-7.3168, 110.1746],
+      "kab. magelang": [-7.5361, 110.2177],
+      "kota magelang": [-7.4797, 110.2177],
+      "kota salatiga": [-7.3305, 110.5084],
+      "kab. wonosobo": [-7.3632, 109.9001],
+      "kab. banjarnegara": [-7.3999, 109.6960],
+      "kab. kebumen": [-7.6685, 109.6514],
+      "kab. cilacap": [-7.7279, 109.0059],
+      "kab. purbalingga": [-7.3886, 109.3639],
+      "kab. purworejo": [-7.7124, 110.0086],
+      "kab. boyolali": [-7.5333, 110.5956],
+      "kab. klaten": [-7.7058, 110.6064],
+      "kab. sukoharjo": [-7.6838, 110.8380],
+      "kab. sragen": [-7.4285, 111.0221],
+      "kab. karanganyar": [-7.5961, 110.9508],
+      "kota surakarta": [-7.5755, 110.8243],
+      "kab. wonogiri": [-7.8139, 110.9235],
+
+      // DIY
+      "kota yogyakarta": [-7.7956, 110.3695],
+      "kab. sleman": [-7.7161, 110.3556],
+      "kab. bantul": [-7.8872, 110.3282],
+      "kab. kulon progo": [-7.8267, 110.1641],
+      "kab. gunung kidul": [-7.9963, 110.6169],
+
+      // Jawa Barat
+      "kab. cirebon": [-6.7640, 108.4810],
+      "kota cirebon": [-6.7320, 108.5523],
+      "kab. kuningan": [-6.9760, 108.4831],
+      "kab. indramayu": [-6.3373, 108.3207],
+      "kab. majalengka": [-6.8364, 108.2279],
+      "kab. bogor": [-6.4820, 106.8420],
+      "kota bogor": [-6.5971, 106.8060],
+      "kota bekasi": [-6.2383, 106.9756],
+      "kab. bekasi": [-6.3646, 107.1725],
+      "kota bandung": [-6.9175, 107.6191],
+      "kab. bandung": [-7.0252, 107.5290],
+      "kab. bandung barat": [-6.8452, 107.4936],
+      "kab. karawang": [-6.3227, 107.3376],
+      "kota depok": [-6.4025, 106.7942],
+      "kab. ciamis": [-7.3258, 108.3536],
+      "kab. subang": [-6.5716, 107.7625],
+      "kota tasikmalaya": [-7.3274, 108.2207],
+      "kab. tasikmalaya": [-7.3500, 108.1000],
+      "kab. sumedang": [-6.8586, 107.9197],
+      "kab. garut": [-7.2161, 107.9087],
+      "kota garut": [-7.2161, 107.9087],
+      "kab. purwakarta": [-6.5569, 107.4439],
+      "kota cimahi": [-6.8722, 107.5425],
+      "kab. sukabumi": [-7.0150, 106.6500],
+      "kota sukabumi": [-6.9218, 106.9261],
+      "kota banjar": [-7.3696, 108.5321],
+      "kab. pangandaran": [-7.6844, 108.6531],
+      "kab. cianjur": [-6.8168, 107.1425],
+
+      // DKI Jakarta & Banten
+      "kota jakarta timur": [-6.2250, 106.9004],
+      "kota jakarta selatan": [-6.2615, 106.8106],
+      "kota jakarta barat": [-6.1674, 106.7637],
+      "kota jakarta utara": [-6.1384, 106.8639],
+      "kota jakarta pusat": [-6.1865, 106.8341],
+      "kab. tangerang": [-6.2350, 106.4940],
+      "kota tangerang": [-6.1783, 106.6319],
+      "kota tangerang selatan": [-6.2886, 106.7179],
+      "kota serang": [-6.1200, 106.1503],
+      "kab. serang": [-6.1150, 106.1500],
+      "kab. pandeglang": [-6.3084, 106.1066],
+      "kab. lebak": [-6.5644, 106.2522],
+      "kota cilegon": [-6.0024, 106.0112],
+
+      // Jawa Timur
+      "kota surabaya": [-7.2575, 112.7521],
+      "kab. bojonegoro": [-7.1502, 111.8817],
+      "kab. ponorogo": [-7.8686, 111.4620],
+      "kab. pacitan": [-8.1945, 111.1021],
+      "kab. lamongan": [-7.1166, 112.4167],
+      "kab. tulungagung": [-8.0657, 111.9025],
+      "kab. sidoarjo": [-7.4478, 112.7183],
+      "kab. ngawi": [-7.4038, 111.4461],
+      "kota malang": [-7.9666, 112.6326],
+      "kab. malang": [-8.1333, 112.6333],
+      "kab. madiun": [-7.5500, 111.6500],
+      "kota madiun": [-7.6298, 111.5239],
+      "kab. magetan": [-7.6497, 111.3375],
+      "kab. kediri": [-7.8480, 112.1500],
+      "kota kediri": [-7.8166, 112.0114],
+      "kab. tuban": [-6.8976, 112.0649],
+      "kab. gresik": [-7.1566, 112.6555],
+      "kab. jombang": [-7.5460, 112.2331],
+      "kab. nganjuk": [-7.6051, 111.9035],
+      "kab. jember": [-8.1845, 113.6681],
+      "kab. banyuwangi": [-8.2192, 114.3691],
+      "kab. blitar": [-8.1333, 112.2500],
+      "kota blitar": [-8.0955, 112.1609],
+      "kab. sumenep": [-7.0083, 113.8598],
+      "kab. pasuruan": [-7.7300, 112.8800],
+      "kota pasuruan": [-7.6453, 112.9075],
+      "kab. mojokerto": [-7.5489, 112.4357],
+      "kab. probolinggo": [-7.8500, 113.3800],
+      "kota probolinggo": [-7.7543, 113.2159],
+      "kab. trenggalek": [-8.0500, 111.7167],
+      "kab. pamekasan": [-7.1568, 113.4746],
+      "kab. bondowoso": [-7.9135, 113.8214],
+      "kab. bangkalan": [-7.0455, 112.7351],
+      "kab. situbondo": [-7.7063, 114.0098],
+      "kota batu": [-7.8671, 112.5239],
+      "kab. lumajang": [-8.1335, 113.2248],
+      "kab. sampang": [-7.1872, 113.2394],
+
+      // Bali, NTB, NTT
+      "kota denpasar": [-8.6705, 115.2126],
+      "kab. buleleng": [-8.1120, 115.0882],
+      "kab. gianyar": [-8.5441, 115.3255],
+      "kab. jembrana": [-8.3600, 114.6200],
+      "kab. badung": [-8.5819, 115.1771],
+      "kab. tabanan": [-8.5413, 115.1252],
+      "kab. karangasem": [-8.4482, 115.6122],
+      "kab. klungkung": [-8.5364, 115.4027],
+      "kota mataram": [-8.5833, 116.1167],
+      "kab. bima": [-8.5400, 118.6100],
+      "kota bima": [-8.4600, 118.7267],
+      "kab. lombok timur": [-8.6500, 116.5333],
+      "kab. lombok tengah": [-8.7050, 116.2750],
+      "kab. lombok barat": [-8.6833, 116.1167],
+      "kab. lombok utara": [-8.3522, 116.1610],
+      "kab. sumbawa": [-8.4932, 117.4202],
+      "kab. sumbawa barat": [-8.7500, 116.8500],
+      "kab. dompu": [-8.5365, 118.4634],
+      "kota kupang": [-10.1772, 123.6070],
+      "kab. kupang": [-10.0300, 123.8300],
+      "kab. timor tengah selatan": [-9.8667, 124.2833],
+      "kab. timor tengah utara": [-9.4467, 124.4783],
+      "kab. manggarai": [-8.6167, 120.4667],
+      "kab. manggarai barat": [-8.5000, 119.8833],
+      "kab. manggarai timur": [-8.7167, 120.7333],
+      "kab. sikka": [-8.6167, 122.2167],
+      "kab. alor": [-8.2167, 124.5167],
+      "kab. ende": [-8.8432, 121.6623],
+      "kab. belu": [-9.1050, 124.8920],
+      "kab. ngada": [-8.7833, 120.9667],
+      "kab. sumba timur": [-9.6500, 120.2667],
+      "kab. sumba barat": [-9.6333, 119.4167],
+      "kab. sumba barat daya": [-9.4500, 119.2500],
+      "kab. flores timur": [-8.3422, 122.9806],
+      "kab. lembata": [-8.3833, 123.4833],
+      "kab. rote ndao": [-10.7333, 123.0667],
+
+      // Sumatera
+      "kota banda aceh": [5.5483, 95.3238],
+      "kab. aceh tenggara": [3.4833, 97.8000],
+      "kab. pidie": [5.3833, 95.9500],
+      "kab. pidie jaya": [5.2333, 96.2333],
+      "kota langsa": [4.4683, 97.9683],
+      "kab. aceh tengah": [4.6290, 96.8473],
+      "kab. aceh besar": [5.4667, 95.4667],
+      "kab. bener meriah": [4.7500, 96.8667],
+      "kab. aceh barat daya": [3.7500, 96.8333],
+      "kab. aceh selatan": [3.2500, 97.2000],
+      "kab. aceh barat": [4.1450, 96.1260],
+      "kab. bireuen": [5.2030, 96.7009],
+      "kab. aceh utara": [5.0500, 97.2500],
+      "kab. aceh tamiang": [4.2667, 98.0667],
+      "kota lhokseumawe": [5.1801, 97.1507],
+      "kab. aceh jaya": [4.7000, 95.6000],
+      "kab. aceh timur": [4.9500, 97.7667],
+      "kab. gayo lues": [3.9500, 97.3500],
+      "kab. nagan raya": [4.1667, 96.4500],
+
+      "kota medan": [3.5952, 98.6722],
+      "kab. deli serdang": [3.5500, 98.8667],
+      "kab. langkat": [3.7500, 98.4500],
+      "kab. labuhan batu": [2.0942, 99.8322],
+      "kab. labuhan batu selatan": [1.8833, 100.0667],
+      "kab. labuhan batu utara": [2.5667, 99.6500],
+      "kab. asahan": [2.9800, 99.6200],
+      "kab. simalungun": [2.9667, 98.9167],
+      "kab. toba": [2.3333, 99.0667],
+      "kota padang sidempuan": [1.3770, 99.2720],
+      "kota binjai": [3.6001, 98.4854],
+      "kab. nias": [1.2833, 97.6167],
+      "kab. nias utara": [1.3833, 97.3167],
+      "kota tanjung balai": [2.9667, 99.8000],
+      "kota tebing tinggi": [3.3285, 99.1625],
+      "kab. tapanuli tengah": [1.7333, 98.8000],
+      "kab. tapanuli utara": [2.0167, 98.9667],
+      "kab. tapanuli selatan": [1.5667, 99.2833],
+      "kab. karo": [3.1000, 98.5000],
+      "kab. serdang bedagai": [3.4833, 99.1000],
+      "kota pematangsiantar": [2.9595, 99.0687],
+      "kota gunung sitoli": [1.2833, 97.6167],
+      "kab. padang lawas utara": [1.5000, 99.6500],
+      "kab. padang lawas": [1.0667, 99.7500],
+      "kab. samosir": [2.6167, 98.7167],
+      "kota sibolga": [1.7427, 98.7792],
+      "kab. mandailing natal": [0.8500, 99.5667],
+      "kab. humbang hasundutan": [2.2500, 98.7333],
+      "kab. dairi": [2.7500, 98.3167],
+      "kab. batu bara": [3.1833, 99.5333],
+
+      "kota padang": [-0.9471, 100.4172],
+      "kab. pasaman barat": [0.1000, 99.8000],
+      "kab. pasaman": [0.1333, 100.1667],
+      "kab. solok selatan": [-1.5167, 101.2833],
+      "kab. solok": [-0.7995, 100.6562],
+      "kota solok": [-0.7980, 100.6560],
+      "kab. pesisir selatan": [-1.3500, 100.5833],
+      "kab. padang pariaman": [-0.6333, 100.1167],
+      "kota pariaman": [-0.6186, 100.1200],
+      "kab. dharmasraya": [-1.0500, 101.5500],
+      "kab. agam": [-0.3000, 100.0333],
+      "kab. tanah datar": [-0.4667, 100.5833],
+      "kab. lima puluh kota": [-0.2167, 100.6333],
+      "kota padang panjang": [-0.4633, 100.3986],
+      "kab. sijunjung": [-0.7000, 100.9500],
+
+      "kota pekanbaru": [0.5071, 101.4478],
+      "kab. rokan hulu": [0.8833, 100.3000],
+      "kab. rokan hilir": [2.1667, 100.8167],
+      "kab. indragiri hilir": [-0.3167, 103.1500],
+      "kab. indragiri hulu": [-0.3667, 102.5333],
+      "kab. kampar": [0.3333, 101.0333],
+      "kab. bengkalis": [1.4667, 102.1167],
+      "kab. kuantan singingi": [-0.5333, 101.5667],
+      "kab. siak": [0.8000, 102.0500],
+      "kab. pelalawan": [0.4000, 101.8500],
+      "kota dumai": [1.6667, 101.4500],
+      "kab. kepulauan meranti": [1.0167, 102.7167],
+
+      "kota batam": [1.0456, 104.0305],
+      "kota tanjung pinang": [0.9167, 104.4500],
+      "kab. lingga": [-0.2000, 104.6000],
+      "kab. karimun": [1.0000, 103.4333],
+      "kab. bintan": [1.0500, 104.5000],
+      "kab. natuna": [3.9500, 108.3833],
+      "kab. kepulauan anambas": [3.2167, 106.2167],
+
+      "kota jambi": [-1.6101, 103.6131],
+      "kab. sarolangun": [-2.3000, 102.7167],
+      "kab. kerinci": [-2.0667, 101.4000],
+      "kab. tebo": [-1.4500, 102.4333],
+      "kab. muaro jambi": [-1.5333, 103.8167],
+      "kab. merangin": [-2.0667, 102.2667],
+      "kab. bungo": [-1.4900, 102.1200],
+      "kab. batanghari": [-1.7167, 103.2833],
+      "kab. tanjung jabung barat": [-0.8167, 103.4667],
+      "kab. tanjung jabung timur": [-1.1333, 103.8667],
+
+      "kota palembang": [-2.9761, 104.7754],
+      "kab. ogan komering ulu timur": [-4.1500, 104.6000],
+      "kab. ogan komering ulu selatan": [-4.5333, 104.0667],
+      "kab. ogan komering ulu": [-4.1292, 104.1670],
+      "kab. ogan komering ilir": [-3.4000, 104.8333],
+      "kab. ogan ilir": [-3.2333, 104.6500],
+      "kab. banyuasin": [-2.8833, 104.3833],
+      "kota lubuk linggau": [-3.2967, 102.8617],
+      "kab. musi rawas": [-3.2500, 103.1000],
+      "kab. musi banyuasin": [-2.8833, 103.8500],
+      "kab. lahat": [-3.7864, 103.5428],
+      "kab. muara enim": [-3.6500, 103.7833],
+      "kota pagar alam": [-4.0222, 103.2533],
+      "kota prabumulih": [-3.4333, 104.2333],
+      "kab. penukal abab lematang ilir": [-3.2833, 103.8500],
+
+      "kota bengkulu": [-3.7928, 102.2608],
+      "kab. rejang lebong": [-3.4667, 102.5167],
+      "kab. bengkulu utara": [-3.4333, 102.2000],
+      "kab. bengkulu selatan": [-4.4500, 102.9167],
+      "kab. bengkulu tengah": [-3.7333, 102.4500],
+      "kab. seluma": [-4.0500, 102.5833],
+      "kab. kepahiang": [-3.6333, 102.5667],
+      "kab. muko-muko": [-2.5833, 101.1167],
+      "kab. lebong": [-3.1167, 102.2167],
+      "kab. kaur": [-4.7833, 103.3333],
+
+      "kota pangkalpinang": [-2.1316, 106.1169],
+      "kab. bangka": [-1.8667, 106.1167],
+      "kab. bangka barat": [-2.0667, 105.1667],
+      "kab. bangka selatan": [-3.0167, 106.4500],
+      "kab. belitung": [-2.7500, 107.6500],
+      "kab. belitung timur": [-2.8500, 108.1667],
+
+      "kota bandar lampung": [-5.4292, 105.2611],
+      "kab. lampung timur": [-5.1000, 105.6833],
+      "kab. lampung tengah": [-4.9500, 105.2167],
+      "kab. lampung utara": [-4.8333, 104.8833],
+      "kab. lampung selatan": [-5.7333, 105.5833],
+      "kab. lampung barat": [-5.0167, 104.0667],
+      "kota metro": [-5.1131, 105.3067],
+      "kab. tanggamus": [-5.4833, 104.6167],
+      "kab. way kanan": [-4.4833, 104.5167],
+      "kab. tulang bawang": [-4.4667, 105.2333],
+      "kab. tulang bawang barat": [-4.5333, 105.0500],
+      "kab. pringsewu": [-5.3583, 104.9744],
+      "kab. pesawaran": [-5.4000, 105.0833],
+      "kab. mesuji": [-4.0500, 105.4167],
+
+      // Kalimantan
+      "kota pontianak": [-0.0263, 109.3425],
+      "kab. pontianak": [0.3500, 108.9667],
+      "kab. landak": [0.3833, 109.9500],
+      "kab. kubu raya": [-0.1500, 109.4000],
+      "kab. sambas": [1.3625, 109.3042],
+      "kab. sanggau": [0.1167, 110.5833],
+      "kab. ketapang": [-1.8500, 109.9750],
+      "kab. bengkayang": [0.8167, 109.4833],
+      "kab. melawi": [-0.3333, 111.7000],
+      "kab. kapuas hulu": [0.8667, 112.9333],
+      "kota singkawang": [0.9062, 108.9873],
+      "kab. sintang": [0.0750, 111.4981],
+      "kab. kayong utara": [-1.2500, 109.9667],
+
+      "kota palangka raya": [-2.2136, 113.9108],
+      "kab. kotawaringin barat": [-2.6833, 111.6167],
+      "kab. kotawaringin timur": [-2.5333, 112.9500],
+      "kab. barito selatan": [-1.7167, 114.8333],
+      "kab. barito utara": [-0.9500, 114.8833],
+      "kab. seruyan": [-3.0167, 112.5500],
+      "kab. kapuas": [-3.0167, 114.3833],
+      "kab. lamandau": [-2.1833, 111.4667],
+      "kab. sukamara": [-2.7167, 111.2333],
+      "kab. katingan": [-1.8833, 113.4000],
+      "kab. gunung mas": [-1.1000, 113.8667],
+      "kab. murung raya": [-0.6333, 114.5667],
+
+      "kota banjarmasin": [-3.3186, 114.5944],
+      "kota banjarbaru": [-3.4400, 114.8300],
+      "kab. barito kuala": [-2.9833, 114.7667],
+      "kab. hulu sungai utara": [-2.4167, 115.2500],
+      "kab. hulu sungai tengah": [-2.5833, 115.3833],
+      "kab. hulu sungai selatan": [-2.7833, 115.2667],
+      "kab. balangan": [-2.3333, 115.4667],
+      "kab. tanah bumbu": [-3.4500, 116.0000],
+      "kab. tanah laut": [-3.8000, 114.7667],
+      "kab. banjar": [-3.4167, 114.8500],
+      "kab. tabalong": [-2.1667, 115.4000],
+
+      "kota samarinda": [-0.5022, 117.1536],
+      "kota balikpapan": [-1.2379, 116.8529],
+      "kab. kutai kartanegara": [-0.4167, 116.9833],
+      "kab. kutai timur": [0.5167, 117.5333],
+      "kab. berau": [2.1500, 117.4833],
+      "kab. paser": [-1.9000, 116.2000],
+      "kab. penajam paser utara": [-1.2833, 116.7667],
+      "kota bontang": [0.1333, 117.5000],
+      "kab. mahakam ulu": [0.5667, 115.2333],
+      "kota tarakan": [3.3000, 117.6333],
+      "kab. bulungan": [2.8500, 117.3667],
+      "kab. nunukan": [4.1333, 117.6667],
+
+      // Sulawesi
+      "kota makassar": [-5.1477, 119.4327],
+      "kab. gowa": [-5.2000, 119.4500],
+      "kab. soppeng": [-4.3500, 119.8833],
+      "kab. enrekang": [-3.5667, 119.7667],
+      "kab. bulukumba": [-5.5500, 120.2000],
+      "kab. bone": [-4.5333, 120.3333],
+      "kab. tana toraja": [-3.1000, 119.8500],
+      "kab. toraja utara": [-2.9667, 119.9000],
+      "kab. barru": [-4.4167, 119.6167],
+      "kab. takalar": [-5.4167, 119.4500],
+      "kab. wajo": [-4.1333, 120.0333],
+      "kota palopo": [-2.9922, 120.1970],
+      "kota parepare": [-4.0135, 119.6255],
+      "kab. pangkajene kepulauan": [-4.8333, 119.5500],
+      "kab. sidenreng rappang": [-3.9333, 119.8000],
+      "kab. luwu timur": [-2.5333, 121.1500],
+      "kab. luwu utara": [-2.5500, 120.3167],
+      "kab. luwu": [-3.3833, 120.3667],
+      "kab. pinrang": [-3.7833, 119.6500],
+      "kab. jeneponto": [-5.6833, 119.7333],
+      "kab. sinjai": [-5.1167, 120.2500],
+      "kab. bantaeng": [-5.5500, 119.9500],
+      "kab. maros": [-5.0000, 119.5667],
+      "kab. selayar": [-6.1167, 120.4667],
+
+      "kota palu": [-0.8917, 119.8707],
+      "kab. donggala": [-0.6667, 119.7500],
+      "kab. poso": [-1.3959, 120.7524],
+      "kab. banggai kepulauan": [-1.3167, 123.2500],
+      "kab. banggai": [-0.9500, 122.7833],
+      "kab. banggai laut": [-1.5833, 123.5000],
+      "kab. toli toli": [1.0333, 120.8167],
+      "kab. parigi moutong": [-0.8167, 120.1667],
+      "kab. morowali": [-2.4333, 121.9500],
+      "kab. sigi": [-1.3833, 119.9667],
+      "kab. tojo una-una": [-0.8667, 121.5833],
+
+      "kota kendari": [-3.9985, 122.5129],
+      "kab. buton": [-5.3000, 122.8500],
+      "kab. buton utara": [-4.7833, 123.0667],
+      "kab. buton selatan": [-5.5833, 122.7000],
+      "kab. muna": [-4.8333, 122.7167],
+      "kab. konawe selatan": [-4.3333, 122.2833],
+      "kab. konawe": [-3.8667, 122.0500],
+      "kab. konawe utara": [-3.4167, 122.1833],
+      "kab. kolaka": [-4.0500, 121.6000],
+      "kab. kolaka utara": [-3.5000, 120.9000],
+      "kab. wakatobi": [-5.3167, 123.5833],
+      "kab. bombana": [-4.7833, 122.0167],
+      "kota baubau": [-5.4667, 122.6000],
+
+      "kota manado": [1.4748, 124.8421],
+      "kab. minahasa": [1.3000, 124.9167],
+      "kab. minahasa utara": [1.4333, 124.9833],
+      "kab. bolaang mongondow": [0.7500, 124.0000],
+      "kab. bolaang mongondow utara": [0.9000, 123.4333],
+      "kota kotamobagu": [0.7333, 124.3167],
+
+      "kota gorontalo": [0.5435, 123.0595],
+      "kab. gorontalo": [0.6300, 122.9700],
+      "kab. pohuwato": [0.4667, 121.9333],
+      "kab. boalemo": [0.5167, 122.3500],
+      "kab. bone bolango": [0.5667, 123.1667],
+      "kab. gorontalo utara": [0.8500, 122.9000],
+
+      "kab. polewali mandar": [-3.4167, 119.3500],
+      "kab. mamuju": [-2.6770, 118.8870],
+      "kab. mamuju tengah": [-2.0833, 119.3167],
+      "kab. majene": [-3.5403, 118.9707],
+
+      // Maluku & Papua
+      "kota ambon": [-3.6954, 128.1814],
+      "kab. maluku tengah": [-3.3000, 128.9667],
+      "kab. buru": [-3.2500, 127.1000],
+      "kab. seram bagian barat": [-3.0833, 128.2000],
+      "kab. seram bagian timur": [-3.1000, 130.5000],
+      "kab. maluku tenggara": [-5.6333, 132.7333],
+      "kab. kepulauan aru": [-5.7667, 134.2167],
+
+      "kota ternate": [0.7893, 127.3636],
+      "kota tidore kepulauan": [0.6833, 127.4000],
+      "kab. halmahera utara": [1.7333, 128.0000],
+      "kab. halmahera timur": [1.0667, 128.3500],
+      "kab. halmahera selatan": [-0.6333, 127.4833],
+      "kab. pulau morotai": [2.0500, 128.3000],
+
+      "kota jayapura": [-2.5337, 140.7181],
+      "kab. jayapura": [-2.5700, 140.4800],
+      "kab. nabire": [-3.3667, 135.5000],
+      "kab. merauke": [-8.4932, 140.4018],
+      "kab. mimika": [-4.5468, 136.8837],
+      "kab. jayawijaya": [-4.0833, 138.9500],
+      "kab. biak numfor": [-1.1833, 136.0833],
+      "kab. mamberamo tengah": [-3.5833, 138.5833],
+      "kab. kepulauan yapen": [-1.8833, 136.2333],
+      "kab. yahukimo": [-4.4500, 139.4667],
+      "kab. lanny jaya": [-3.9167, 138.2833],
+      "kab. puncak": [-3.9833, 137.6500],
+
+      "kota sorong": [-0.8762, 131.2558],
+      "kab. sorong": [-1.0800, 131.4200],
+      "kab. sorong selatan": [-1.4500, 132.0167],
+      "kab. manokwari": [-0.8615, 134.0620],
+      "kab. fak-fak": [-2.9267, 132.2967],
+      "kab. raja ampat": [-0.2333, 130.5167]
+    };
+
+    const CITY_ALIASES = {
+      "solo": "kota surakarta",
+      "kodya surakarta": "kota surakarta",
+      "surakarta": "kota surakarta",
+      "salatiga": "kota salatiga",
+      "yogyakarta": "kota yogyakarta",
+      "ungaran": "kab. semarang",
+      "ambarawa": "kab. semarang",
+      "cepu": "kab. blora",
+      "purwodadi": "kab. grobogan",
+      "godong": "kab. grobogan",
+      "mranggen, demak": "kab. demak",
+      "cepiring": "kab. kendal",
+      "kefamenanu": "kab. timor tengah utara",
+      "martapura": "kab. ogan komering ulu timur",
+      "sungai raya": "kab. kubu raya",
+      "baturaja/ogan komering ulu": "kab. ogan komering ulu",
+      "baturaja/oku": "kab. ogan komering ulu",
+      "kuala kapuas": "kab. kapuas",
+      "jakarta timur": "kota jakarta timur",
+      "jakarta pusat": "kota jakarta pusat",
+      "jakarta barat": "kota jakarta barat",
+      "jakarta selatan": "kota jakarta selatan",
+      "jakarta utara": "kota jakarta utara",
+      "madang timur": "kab. ogan komering ulu timur",
+      "banjarbaru": "kota banjarbaru",
+      "banjar baru": "kota banjarbaru",
+      "palangkaraya": "kota palangka raya",
+      "kulonprogo": "kab. kulon progo",
+      "bonebolango": "kab. bone bolango",
+      "bangkabarat": "kab. bangka barat",
+      "pangkalpinang": "kota pangkalpinang",
+      "pangkal pinang": "kota pangkalpinang",
+      "pare pare": "kota parepare",
+      "pare-pare": "kota parepare",
+      "bau-bau": "kota baubau",
+      "pematang siantar": "kota pematangsiantar",
+      "karang asem": "kab. karangasem",
+      "tojo una una": "kab. tojo una-una",
+      "batang hari": "kab. batanghari",
+      "muara jambi": "kab. muaro jambi",
+      "polewali": "kab. polewali mandar",
+      "polewali mamasa": "kab. polewali mandar",
+      "bolaang mongondow ut": "kab. bolaang mongondow utara",
+      "toba samosir": "kab. toba",
+      "pulau morotai": "kab. pulau morotai",
+      "bengkulu utara/argam": "kab. bengkulu utara",
+      "oku timur": "kab. ogan komering ulu timur",
+      "oku selatan": "kab. ogan komering ulu selatan",
+      "ogan komering ulu ti": "kab. ogan komering ulu timur",
+      "penukal abab lematang ili": "kab. penukal abab lematang ilir",
+      "penukal abab lematan": "kab. penukal abab lematang ilir",
+      "musi banyu asin": "kab. musi banyuasin",
+      "kuantan singing": "kab. kuantan singingi",
+      "labuhanbatu utara": "kab. labuhan batu utara",
+      "parigi muotong": "kab. parigi moutong",
+      "parigi mautong": "kab. parigi moutong",
+      "megelang": "kab. magelang",
+      "kerawang": "kab. karawang",
+      "cierebon": "kab. cirebon",
+      "makasar": "kota makassar",
+      "marauke": "kab. merauke",
+      "jaya pura": "kab. jayapura",
+      "tenggamus": "kab. tanggamus",
+      "pasawaran": "kab. pesawaran",
+      "malawi": "kab. melawi",
+      "lima puluh koto": "kab. lima puluh kota",
+      "humbang hasudutan": "kab. humbang hasundutan",
+      "membramo tengah": "kab. mamberamo tengah",
+      "yapen waropen": "kab. kepulauan yapen",
+      "aceh nagan raya": "kab. nagan raya",
+      "kendari": "kota kendari",
+      "bandar lampung": "kota bandar lampung",
+      "banda aceh": "kota banda aceh",
+      "banjarmasin": "kota banjarmasin",
+      "palu": "kota palu",
+      "singkawang": "kota singkawang",
+      "bandung": "kota bandung",
+      "cirebon": "kota cirebon",
+      "bekasi": "kota bekasi",
+      "madiun": "kota madiun",
+      "blitar": "kota blitar",
+      "malang": "kota malang",
+      "jayapura": "kota jayapura"
+    };
+
+    const IGNORE_CITY_NAMES = new Set(["undefined", "belum ditentukan", "ka", "-", ""]);
+
+    function resolveCityKey(rawKota) {
+      let s = String(rawKota || "").toLowerCase().trim().replace(/\s+/g, " ").replace(/\.+$/, "");
+      if (IGNORE_CITY_NAMES.has(s)) return null;
+
+      // Rapikan "kab.semarang" -> "kab. semarang" & "kota adm. jakarta timur" -> "kota jakarta timur"
+      s = s.replace(/^kab\.(?!\s)/, "kab. ").replace(/^kota adm\.\s*/, "kota ");
+      if (CITY_COORDS[s]) return s;
+      if (CITY_ALIASES[s]) return CITY_ALIASES[s];
+
+      // Coba normalisasi isi setelah awalan kab./kota
+      const m = s.match(/^(kab\.|kota)\s+(.+)$/);
+      if (m) {
+        const prefix = m[1];
+        const body = m[2].trim();
+        if (CITY_ALIASES[body] && CITY_ALIASES[body].startsWith(prefix)) return CITY_ALIASES[body];
+        if (body === "megelang") return prefix + " magelang";
+        if (body === "kerawang") return prefix + " karawang";
+        if (body === "makasar") return prefix + " makassar";
+        if (body === "marauke") return prefix + " merauke";
+        if (body === "jaya pura") return prefix + " jayapura";
+        if (body === "tenggamus") return prefix + " tanggamus";
+        if (body === "pasawaran") return prefix + " pesawaran";
+        if (body === "malawi") return prefix + " melawi";
+        if (body === "palangkaraya") return "kota palangka raya";
+        if (body === "kulonprogo") return "kab. kulon progo";
+        if (body === "banjar baru") return "kota banjarbaru";
+        if (body === "pare pare" || body === "pare-pare") return "kota parepare";
+        if (body === "bau-bau") return "kota baubau";
+        if (body === "pematang siantar") return "kota pematangsiantar";
+        if (body === "pangkal pinang") return "kota pangkalpinang";
+        if (body === "karang asem") return "kab. karangasem";
+        if (body === "tojo una una") return "kab. tojo una-una";
+        if (body === "bonebolango") return "kab. bone bolango";
+        if (body === "muara jambi") return "kab. muaro jambi";
+        if (body === "batang hari") return "kab. batanghari";
+        if (body === "parigi muotong" || body === "parigi mautong") return "kab. parigi moutong";
+        if (body === "oku timur" || body === "ogan komering ulu ti") return "kab. ogan komering ulu timur";
+        if (body === "oku selatan") return "kab. ogan komering ulu selatan";
+        if (body === "musi banyu asin") return "kab. musi banyuasin";
+        if (body === "kuantan singing") return "kab. kuantan singingi";
+        if (body === "labuhanbatu utara") return "kab. labuhan batu utara";
+        if (body === "polewali" || body === "polewali mamasa") return "kab. polewali mandar";
+        if (body === "bolaang mongondow ut") return "kab. bolaang mongondow utara";
+        if (body === "toba samosir") return "kab. toba";
+        if (body === "penukal abab lematang ili" || body === "penukal abab lematan") return "kab. penukal abab lematang ilir";
+        if (body === "bengkulu utara/argam") return "kab. bengkulu utara";
+        if (body === "lima puluh koto") return "kab. lima puluh kota";
+        if (body === "humbang hasudutan") return "kab. humbang hasundutan";
+        if (body === "membramo tengah") return "kab. mamberamo tengah";
+        if (body === "yapen waropen") return "kab. kepulauan yapen";
+        if (body === "aceh nagan raya") return "kab. nagan raya";
+        if (CITY_COORDS[CITY_ALIASES[body]]) return CITY_ALIASES[body];
+      }
+
+      // Tanpa awalan -> coba kab. lalu kota
+      if (CITY_COORDS["kab. " + s]) return "kab. " + s;
+      if (CITY_COORDS["kota " + s]) return "kota " + s;
+      return null;
+    }
+
+    function prettyLabel(key) {
+      return key.replace(/\b\w/g, c => c.toUpperCase());
+    }
 
     document.addEventListener("DOMContentLoaded", loadData);
 
@@ -166,9 +1020,19 @@
         DATA = res.data;
         document.getElementById("lastUpdated").textContent = "Pembaruan data: " + (res.generatedAt || "-");
 
-        renderAll();
         document.getElementById("loadingBox").classList.add("hidden");
         document.getElementById("contentBox").classList.remove("hidden");
+
+        renderAll();
+
+        // Pastikan ukuran peta Leaflet dihitung ulang setelah container tampil
+        setTimeout(() => {
+          if (indoMap) indoMap.invalidateSize();
+          if (worldMap) {
+            worldMap.invalidateSize();
+            if (worldBounds && worldBounds.isValid()) worldMap.fitBounds(worldBounds, { padding: [30, 30] });
+          }
+        }, 200);
       } catch (err) {
         document.getElementById("loadingBox").classList.add("hidden");
         document.getElementById("errorMessage").textContent = err.message;
@@ -177,26 +1041,43 @@
     }
 
     function renderAll() {
-      const topProv = (DATA.byProvinsi || [])[0] || { provinsi: "-", jumlah: 0, persentase: 0 };
-      const jenjangEntries = Object.entries(DATA.byJenjang || {})
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 3)
-        .map(([k, v]) => `${k}: ${SPS.fmtNum(v)}`)
-        .join(" • ");
+      const totalAll = DATA.totalMahasiswa || 0;
+      const totalDN = DATA.totalDalamNegeri ?? (DATA.byProvinsi || []).reduce((s, p) => s + p.jumlah, 0);
+      const totalLN = DATA.totalLuarNegeri || 0;
+      const pctDN = totalAll > 0 ? ((totalDN / totalAll) * 100).toFixed(2) : "0";
+      const pctLN = totalAll > 0 ? ((totalLN / totalAll) * 100).toFixed(2) : "0";
+      const topProv = (DATA.byProvinsi || [])[0] || { provinsi: "-", jumlah: 0, persentase: 0, persentaseTotal: 0 };
 
-      document.getElementById("kpiTotalMhs").textContent = SPS.fmtNum(DATA.totalMahasiswa);
-      document.getElementById("kpiTotalProv").textContent = `${SPS.fmtNum(DATA.totalProvinsi)} Provinsi`;
-      document.getElementById("kpiLuarNegeri").textContent =
-        DATA.totalLuarNegeri > 0
-          ? `Ditambah ${SPS.fmtNum(DATA.totalLuarNegeri)} mahasiswa Luar Negeri`
-          : "Seluruh provinsi di Indonesia";
+      document.getElementById("kpiTotalMhs").textContent = SPS.fmtNum(totalAll);
+      document.getElementById("kpiTotalSub").textContent =
+        DATA.totalTidakDiketahui > 0
+          ? `${SPS.fmtNum(DATA.totalTidakDiketahui)} belum terdata asal`
+          : "Seluruh asal mahasiswa teridentifikasi";
+
+      document.getElementById("kpiTotalDN").textContent = SPS.fmtNum(totalDN);
+      document.getElementById("kpiTotalProv").textContent = `${SPS.fmtNum(DATA.totalProvinsi)} Provinsi (${pctDN}% dari total)`;
+
+      document.getElementById("kpiTotalLN").textContent = SPS.fmtNum(totalLN);
+      document.getElementById("kpiTotalNegara").textContent = `${SPS.fmtNum(DATA.totalNegara || (DATA.byNegara || []).length)} Negara (${pctLN}% dari total)`;
+      document.getElementById("badgeLNCount").textContent = `${SPS.fmtNum(totalLN)} mahasiswa • ${SPS.fmtNum(DATA.totalNegara || 0)} negara`;
+
       document.getElementById("kpiTopProv").textContent = topProv.provinsi;
-      document.getElementById("kpiTopProvSub").textContent = `${SPS.fmtNum(topProv.jumlah)} mhs (${topProv.persentase}%)`;
-      document.getElementById("kpiTotalProdi").textContent = SPS.fmtNum((DATA.byProdi || []).length);
-      document.getElementById("kpiJenjangRingkas").textContent = jenjangEntries || "-";
+      document.getElementById("kpiTopProvSub").textContent = `${SPS.fmtNum(topProv.jumlah)} mhs (${topProv.persentase}% DN)`;
 
+      // Inisialisasi & gambar Peta Indonesia + Peta Dunia
+      initMaps();
+      renderIndoMap();
+      renderWorldMap();
+
+      // Grafik & Tabel Dalam Negeri
       renderTopProvChart();
+      renderProvinsiTable();
 
+      // Grafik & Tabel Luar Negeri
+      renderNegaraChart();
+      renderNegaraTable();
+
+      // Bagian 3: Donat, Angkatan, Top Prodi
       const palette = ["#1e3a8a", "#0284c7", "#f59e0b", "#10b981", "#e11d48", "#8b5cf6", "#14b8a6", "#94a3b8"];
       const buildDoughnut = (id, obj) => {
         const entries = Object.entries(obj || {}).sort((a, b) => b[1] - a[1]);
@@ -245,19 +1126,218 @@
           plugins: { legend: { display: false } }
         }
       });
-
-      renderProvinsiTable();
     }
 
+    // ------------------------------------------------------------------------
+    // PETA LEAFLET: INDONESIA & DUNIA
+    // ------------------------------------------------------------------------
+    function initMaps() {
+      if (!indoMap) {
+        indoMap = L.map("mapIndonesia", { scrollWheelZoom: false }).setView([-2.4, 118], 5);
+        L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
+          attribution: "&copy; OpenStreetMap &copy; CARTO",
+          maxZoom: 12
+        }).addTo(indoMap);
+        indoLayer = L.layerGroup().addTo(indoMap);
+      }
+
+      if (!worldMap) {
+        worldMap = L.map("mapWorld", { scrollWheelZoom: false, worldCopyJump: true }).setView([18, 52], 2);
+        L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
+          attribution: "&copy; OpenStreetMap &copy; CARTO",
+          maxZoom: 8
+        }).addTo(worldMap);
+        worldLayer = L.layerGroup().addTo(worldMap);
+      }
+    }
+
+    function setIndoMapMode(mode) {
+      indoMapMode = mode;
+      document.getElementById("btnModeProv").classList.toggle("active", mode === "provinsi");
+      document.getElementById("btnModeKota").classList.toggle("active", mode === "kota");
+      renderIndoMap();
+    }
+
+    function resetIndoMapView() {
+      if (!indoMap) return;
+      indoMap.setView([-2.4, 118], 5);
+    }
+
+    function resetWorldMapView() {
+      if (!worldMap) return;
+      if (worldBounds && worldBounds.isValid()) {
+        worldMap.fitBounds(worldBounds, { padding: [30, 30] });
+      } else {
+        worldMap.setView([18, 52], 2);
+      }
+    }
+
+    function calcRadius(val, maxVal, minR, maxR) {
+      if (!maxVal || maxVal <= 0) return minR;
+      const ratio = Math.sqrt(val / maxVal);
+      return minR + ratio * (maxR - minR);
+    }
+
+    function renderIndoMap() {
+      if (!DATA || !indoLayer) return;
+      indoLayer.clearLayers();
+      const filter = document.getElementById("indoMapFilter").value;
+      const totalDN = DATA.totalDalamNegeri || 1;
+
+      if (indoMapMode === "provinsi") {
+        const list = (DATA.byProvinsi || []).filter(p => {
+          if (filter === "NO_JATENG" && p.provinsi.toLowerCase() === "jawa tengah") return false;
+          return true;
+        });
+
+        const maxVal = Math.max(1, ...list.map(p => p.jumlah));
+        let mappedCount = 0;
+
+        list.forEach(p => {
+          const coord = PROVINCE_COORDS[p.provinsi.toLowerCase().trim()];
+          if (!coord) return;
+          mappedCount++;
+          const r = calcRadius(p.jumlah, maxVal, 6, 30);
+          const color = filter === "NO_JATENG" ? "#0d9488" : "#0284c7";
+
+          L.circleMarker(coord, {
+            radius: r,
+            color: "#1e3a8a",
+            weight: 1.5,
+            fillColor: color,
+            fillOpacity: 0.72
+          })
+            .bindTooltip(`${SPS.escapeHtml(p.provinsi)}: ${SPS.fmtNum(p.jumlah)} mhs`, { direction: "top" })
+            .bindPopup(`
+              <div style="min-width:170px">
+                <strong>${SPS.escapeHtml(p.provinsi)}</strong><br/>
+                Jumlah: <b>${SPS.fmtNum(p.jumlah)}</b> mahasiswa<br/>
+                Porsi Dalam Negeri: <b>${p.persentase}%</b><br/>
+                Porsi Total Kampus: <b>${p.persentaseTotal}%</b>
+              </div>
+            `)
+            .addTo(indoLayer);
+        });
+
+        document.getElementById("indoMapInfo").textContent =
+          `Mode Titik Provinsi — menampilkan ${mappedCount} provinsi dalam negeri${filter === "NO_JATENG" ? " (tanpa Jawa Tengah)" : ""}`;
+        document.getElementById("indoMapFootnote").textContent =
+          "Ukuran lingkaran proporsional terhadap jumlah mahasiswa. Data mahasiswa luar negeri ditampilkan terpisah pada Peta Dunia di Bagian 2.";
+      } else {
+        // Mode Titik Kabupaten / Kota (otomatis gabungkan duplikat ejaan)
+        const grouped = {};
+        let totalMatchedMhs = 0;
+        let unmatchedEntries = 0;
+
+        (DATA.byKabKota || []).forEach(item => {
+          if (filter === "NO_JATENG" && item.provinsi.toLowerCase() === "jawa tengah") return;
+          const key = resolveCityKey(item.kota);
+          if (!key || !CITY_COORDS[key]) {
+            unmatchedEntries++;
+            return;
+          }
+          if (filter === "NO_SEMARANG" && key === "kota semarang") return;
+          if (!grouped[key]) {
+            grouped[key] = { key: key, label: prettyLabel(key), jumlah: 0, provMap: {} };
+          }
+          grouped[key].jumlah += item.jumlah;
+          grouped[key].provMap[item.provinsi] = (grouped[key].provMap[item.provinsi] || 0) + item.jumlah;
+          totalMatchedMhs += item.jumlah;
+        });
+
+        const cities = Object.values(grouped).sort((a, b) => b.jumlah - a.jumlah);
+        const maxVal = Math.max(1, ...cities.map(c => c.jumlah));
+
+        cities.forEach(c => {
+          const coord = CITY_COORDS[c.key];
+          const topProv = Object.entries(c.provMap).sort((a, b) => b[1] - a[1])[0][0];
+          const r = calcRadius(c.jumlah, maxVal, 4, 24);
+          const pctDN = ((c.jumlah / totalDN) * 100).toFixed(2);
+
+          L.circleMarker(coord, {
+            radius: r,
+            color: "#1e3a8a",
+            weight: 1,
+            fillColor: "#f59e0b",
+            fillOpacity: 0.78
+          })
+            .bindTooltip(`${SPS.escapeHtml(c.label)}: ${SPS.fmtNum(c.jumlah)} mhs`, { direction: "top" })
+            .bindPopup(`
+              <div style="min-width:180px">
+                <strong>${SPS.escapeHtml(c.label)}</strong><br/>
+                Provinsi utama: ${SPS.escapeHtml(topProv)}<br/>
+                Jumlah: <b>${SPS.fmtNum(c.jumlah)}</b> mahasiswa (${pctDN}% DN)
+              </div>
+            `)
+            .addTo(indoLayer);
+        });
+
+        const pctCovered = ((totalMatchedMhs / totalDN) * 100).toFixed(1);
+        document.getElementById("indoMapInfo").textContent =
+          `Mode Titik Kab/Kota — ${cities.length} titik kota terpetakan (${SPS.fmtNum(totalMatchedMhs)} mhs)`;
+        document.getElementById("indoMapFootnote").textContent =
+          `Mencakup ${pctCovered}% dari mahasiswa dalam negeri (ejaan ganda seperti Kab. Magelang/Megelang otomatis disatukan di titik peta).${unmatchedEntries > 0 ? ` Sebanyak ${unmatchedEntries} entri kecil/belum terdefinisi tidak diplot.` : ""}`;
+      }
+    }
+
+    function renderWorldMap() {
+      if (!DATA || !worldLayer) return;
+      worldLayer.clearLayers();
+      const list = DATA.byNegara || [];
+      const maxVal = Math.max(1, ...list.map(n => n.jumlah));
+      const coordsUsed = [];
+      let unmapped = 0;
+
+      list.forEach(n => {
+        const key = n.negara.toLowerCase().trim();
+        const coord = COUNTRY_COORDS[key];
+        if (!coord) {
+          unmapped++;
+          return;
+        }
+        coordsUsed.push(coord);
+        const r = calcRadius(n.jumlah, maxVal, 6, 26);
+
+        L.circleMarker(coord, {
+          radius: r,
+          color: "#115e59",
+          weight: 1.5,
+          fillColor: "#14b8a6",
+          fillOpacity: 0.8
+        })
+          .bindTooltip(`${SPS.escapeHtml(n.negara)}: ${SPS.fmtNum(n.jumlah)} mhs`, { direction: "top" })
+          .bindPopup(`
+            <div style="min-width:170px">
+              <strong>${SPS.escapeHtml(n.negara)}</strong><br/>
+              Jumlah: <b>${SPS.fmtNum(n.jumlah)}</b> mahasiswa<br/>
+              Porsi Luar Negeri: <b>${n.persentase}%</b><br/>
+              Porsi Total Kampus: <b>${n.persentaseTotal}%</b>
+            </div>
+          `)
+          .addTo(worldLayer);
+      });
+
+      if (coordsUsed.length > 0) {
+        worldBounds = L.latLngBounds(coordsUsed);
+        worldMap.fitBounds(worldBounds, { padding: [30, 30] });
+      }
+
+      document.getElementById("worldMapInfo").textContent =
+        `Menampilkan ${coordsUsed.length} negara asal (${SPS.fmtNum(DATA.totalLuarNegeri)} mahasiswa internasional)`;
+      document.getElementById("worldMapFootnote").textContent =
+        unmapped > 0
+          ? `${unmapped} negara belum memiliki koordinat di kamus peta.`
+          : "Seluruh negara asal mahasiswa internasional terpetakan 100%.";
+    }
+
+    // ------------------------------------------------------------------------
+    // GRAFIK & TABEL DALAM NEGERI
+    // ------------------------------------------------------------------------
     function renderTopProvChart() {
       if (!DATA) return;
       const hideJateng = document.getElementById("toggleHideJateng").checked;
       const list = (DATA.byProvinsi || [])
-        .filter(p => {
-          if (p.provinsi === "Tidak Diketahui") return false;
-          if (hideJateng && p.provinsi.toLowerCase() === "jawa tengah") return false;
-          return true;
-        })
+        .filter(p => !(hideJateng && p.provinsi.toLowerCase() === "jawa tengah"))
         .slice(0, 15);
 
       makeChart("chartTopProv", {
@@ -283,30 +1363,76 @@
       if (!DATA) return;
       const q = document.getElementById("searchProvinsi").value.trim().toLowerCase();
       const rows = (DATA.byProvinsi || []).filter(p => p.provinsi.toLowerCase().includes(q));
-      const maxPct = Math.max(1, ...rows.map(r => r.persentase));
-
-      document.getElementById("lblCountProv").textContent = `Menampilkan ${rows.length} wilayah`;
+      document.getElementById("lblCountProv").textContent = `Menampilkan ${rows.length} provinsi dalam negeri`;
 
       document.getElementById("tbodyProvinsi").innerHTML = rows.map((r, i) => `
         <tr class="hover:bg-slate-50">
-          <td class="px-4 py-2.5 text-slate-400">${i + 1}</td>
-          <td class="px-4 py-2.5 font-medium">${SPS.escapeHtml(r.provinsi)}</td>
-          <td class="px-4 py-2.5 text-right">${SPS.fmtNum(r.jumlah)}</td>
-          <td class="px-4 py-2.5 text-right font-semibold">${r.persentase}%</td>
-          <td class="px-4 py-2.5">
-            <div class="w-full bg-slate-100 rounded-full h-2">
-              <div class="bg-blue-700 h-2 rounded-full" style="width:${Math.min(100, (r.persentase / maxPct) * 100)}%"></div>
-            </div>
-          </td>
+          <td class="px-3 py-2 text-slate-400">${i + 1}</td>
+          <td class="px-3 py-2 font-medium">${SPS.escapeHtml(r.provinsi)}</td>
+          <td class="px-3 py-2 text-right">${SPS.fmtNum(r.jumlah)}</td>
+          <td class="px-3 py-2 text-right font-semibold text-sky-700">${r.persentase}%</td>
+          <td class="px-3 py-2 text-right text-slate-500">${r.persentaseTotal}%</td>
         </tr>
-      `).join("") || `<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">Wilayah tidak ditemukan.</td></tr>`;
+      `).join("") || `<tr><td colspan="5" class="px-3 py-6 text-center text-slate-400">Provinsi tidak ditemukan.</td></tr>`;
     }
 
+    // ------------------------------------------------------------------------
+    // GRAFIK & TABEL LUAR NEGERI
+    // ------------------------------------------------------------------------
+    function renderNegaraChart() {
+      if (!DATA) return;
+      const list = (DATA.byNegara || []).slice(0, 10);
+      makeChart("chartNegara", {
+        type: "bar",
+        data: {
+          labels: list.map(n => n.negara),
+          datasets: [{
+            label: "Jumlah Mahasiswa",
+            data: list.map(n => n.jumlah),
+            backgroundColor: "#0d9488"
+          }]
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } }
+        }
+      });
+    }
+
+    function renderNegaraTable() {
+      if (!DATA) return;
+      const q = document.getElementById("searchNegara").value.trim().toLowerCase();
+      const rows = (DATA.byNegara || []).filter(n => n.negara.toLowerCase().includes(q));
+      document.getElementById("lblCountNegara").textContent = `Menampilkan ${rows.length} negara asal`;
+
+      document.getElementById("tbodyNegara").innerHTML = rows.map((r, i) => `
+        <tr class="hover:bg-teal-50/50">
+          <td class="px-3 py-2 text-slate-400">${i + 1}</td>
+          <td class="px-3 py-2 font-medium">${SPS.escapeHtml(r.negara)}</td>
+          <td class="px-3 py-2 text-right">${SPS.fmtNum(r.jumlah)}</td>
+          <td class="px-3 py-2 text-right font-semibold text-teal-700">${r.persentase}%</td>
+          <td class="px-3 py-2 text-right text-slate-500">${r.persentaseTotal}%</td>
+        </tr>
+      `).join("") || `<tr><td colspan="5" class="px-3 py-6 text-center text-slate-400">Negara tidak ditemukan.</td></tr>`;
+    }
+
+    // ------------------------------------------------------------------------
+    // EKSPOR CSV TERPISAH
+    // ------------------------------------------------------------------------
     function exportProvinsiCSV() {
       if (!DATA) return;
-      const headers = ["No", "Provinsi", "Jumlah Mahasiswa", "Persentase (%)"];
-      const rows = (DATA.byProvinsi || []).map((r, i) => [i + 1, r.provinsi, r.jumlah, r.persentase]);
-      SPS.exportCSV("Sebaran_Provinsi_SPS_UNNES.csv", headers, rows);
+      const headers = ["No", "Provinsi Dalam Negeri", "Jumlah Mahasiswa", "Persentase DN (%)", "Persentase Total (%)"];
+      const rows = (DATA.byProvinsi || []).map((r, i) => [i + 1, r.provinsi, r.jumlah, r.persentase, r.persentaseTotal]);
+      SPS.exportCSV("Sebaran_Provinsi_Dalam_Negeri_SPS_UNNES.csv", headers, rows);
+    }
+
+    function exportNegaraCSV() {
+      if (!DATA) return;
+      const headers = ["No", "Negara Asal", "Jumlah Mahasiswa", "Persentase LN (%)", "Persentase Total (%)"];
+      const rows = (DATA.byNegara || []).map((r, i) => [i + 1, r.negara, r.jumlah, r.persentase, r.persentaseTotal]);
+      SPS.exportCSV("Sebaran_Negara_Luar_Negeri_SPS_UNNES.csv", headers, rows);
     }
   </script>
 </body>
