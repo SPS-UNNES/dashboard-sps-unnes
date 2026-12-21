@@ -5,37 +5,69 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sistem Informasi Akademik — SPS UNNES</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="config.js"></script>
   <style>
     body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
-    .tab-btn.active {
-      background-color: #1e3a8a;
-      color: #ffffff;
-    }
-    .subtab-btn.active {
-      border-bottom: 2px solid #1e3a8a;
-      color: #1e3a8a;
+    .menu-item.active {
+      background-color: rgba(251, 191, 36, 0.16);
+      color: #fbbf24;
+      border-left: 3px solid #fbbf24;
       font-weight: 600;
     }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+<body class="bg-slate-100 text-slate-800 h-screen overflow-hidden flex">
 
-  <!-- HEADER -->
-  <header class="bg-blue-950 text-white shadow-md sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+  <!-- BACKDROP MOBILE -->
+  <div id="mobileBackdrop" onclick="toggleSidebar(false)" class="hidden fixed inset-0 bg-slate-900/50 z-30 lg:hidden"></div>
+
+  <!-- SIDEBAR MENU -->
+  <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-64 bg-blue-950 text-slate-100 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 shadow-xl">
+    <div class="px-5 py-5 border-b border-blue-900/80 flex items-center justify-between">
       <div>
-        <h1 class="text-lg sm:text-xl font-bold tracking-tight flex items-center gap-2">
-          <span class="inline-block w-3 h-3 rounded-full bg-amber-400"></span>
-          Sistem Informasi Data Akademik — SPS UNNES
-        </h1>
-        <p id="lastUpdated" class="text-xs text-blue-200 mt-0.5">Memuat pembaruan data...</p>
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+          <span class="font-bold text-base tracking-tight text-white">SIAKAD SPS UNNES</span>
+        </div>
+        <p class="text-[11px] text-blue-300 mt-1">Sekolah Pascasarjana UNNES</p>
       </div>
-      <div class="flex items-center gap-2">
-        <span id="adminBadge" class="hidden text-xs bg-amber-400 text-blue-950 font-semibold px-2.5 py-1 rounded-full">
-          Mode Admin Aktif
-        </span>
-        <button id="btnClearCache" onclick="clearServerCache()" class="hidden text-xs bg-blue-800 hover:bg-blue-700 px-3 py-2 rounded-lg transition">
+      <button onclick="toggleSidebar(false)" class="lg:hidden text-blue-200 hover:text-white text-xl leading-none">&times;</button>
+    </div>
+
+    <!-- DAFTAR MENU OTOMATIS DARI config.js -->
+    <nav id="sidebarMenu" class="flex-1 overflow-y-auto py-4 px-3 space-y-5"></nav>
+
+    <div class="p-4 border-t border-blue-900/80 text-[11px] text-blue-300/80 space-y-1">
+      <div id="sidebarAdminBadge" class="hidden inline-flex items-center gap-1.5 bg-amber-400/20 text-amber-300 font-semibold px-2.5 py-1 rounded-full mb-1">
+        <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+        Mode Admin Aktif
+      </div>
+      <p>Data publik menampilkan agregasi.</p>
+    </div>
+  </aside>
+
+  <!-- AREA KANAN: TOPBAR + IFRAME -->
+  <div class="flex-1 flex flex-col min-w-0 h-screen">
+
+    <!-- TOPBAR -->
+    <header class="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex items-center justify-between gap-3 shrink-0">
+      <div class="flex items-center gap-3 min-w-0">
+        <button onclick="toggleSidebar(true)" class="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100" aria-label="Buka Menu">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+        <div class="min-w-0">
+          <h1 id="pageTitle" class="text-base sm:text-lg font-bold text-blue-950 truncate">Memuat...</h1>
+          <p id="pageSubtitle" class="text-xs text-slate-500 truncate"></p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button onclick="reloadActiveFrame()" title="Muat ulang halaman ini" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium px-3 py-2 rounded-lg transition">
+          Muat Ulang
+        </button>
+        <button id="btnClearCache" onclick="clearServerCache()" class="hidden text-xs bg-blue-900 hover:bg-blue-800 text-white font-medium px-3 py-2 rounded-lg transition">
           Refresh Cache
         </button>
         <button id="btnOpenLogin" onclick="openLoginModal()" class="text-xs sm:text-sm bg-amber-400 hover:bg-amber-300 text-blue-950 font-semibold px-4 py-2 rounded-lg transition">
@@ -45,330 +77,17 @@
           Logout
         </button>
       </div>
-    </div>
-  </header>
+    </header>
 
-  <!-- NAVIGASI TAB -->
-  <nav class="bg-white border-b border-slate-200 sticky top-[72px] z-20">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap gap-2">
-      <button onclick="switchTab('overview')" data-tab="overview" class="tab-btn active px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 transition">
-        Ringkasan
-      </button>
-      <button onclick="switchTab('animo')" data-tab="animo" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 transition">
-        Animo &amp; Seleksi
-      </button>
-      <button onclick="switchTab('provinsi')" data-tab="provinsi" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 transition">
-        Sebaran Provinsi
-      </button>
-      <button onclick="switchTab('lulusan')" data-tab="lulusan" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 transition">
-        Kinerja Lulusan
-      </button>
-      <button id="navAdminTab" onclick="switchTab('admin')" data-tab="admin" class="hidden tab-btn px-4 py-2 rounded-lg text-sm font-medium text-amber-700 bg-amber-50 hover:bg-amber-100 transition">
-        Panel Admin (Detail &amp; Dosen)
-      </button>
-    </div>
-  </nav>
-
-  <!-- KONTEN UTAMA -->
-  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1">
-
-    <!-- LOADING & ERROR STATE -->
-    <div id="loadingBox" class="bg-white rounded-xl border border-slate-200 p-10 text-center shadow-sm">
-      <div class="inline-block w-8 h-8 border-4 border-blue-900 border-t-transparent rounded-full animate-spin mb-3"></div>
-      <p class="text-slate-600 font-medium">Mengambil data dari Google Sheets SPS UNNES...</p>
-      <p class="text-xs text-slate-400 mt-1">Pemuatan pertama mungkin memerlukan beberapa detik sebelum tersimpan di cache.</p>
-    </div>
-
-    <div id="errorBox" class="hidden bg-rose-50 border border-rose-200 text-rose-800 rounded-xl p-6 mb-6">
-      <h2 class="font-bold text-base mb-1">Gagal Memuat Data</h2>
-      <p id="errorMessage" class="text-sm"></p>
-      <button onclick="loadPublicData()" class="mt-3 text-xs bg-rose-700 text-white px-4 py-2 rounded-lg hover:bg-rose-600">
-        Coba Lagi
-      </button>
-    </div>
-
-    <!-- ==================== TAB 1: OVERVIEW ==================== -->
-    <section id="tab-overview" class="tab-panel hidden space-y-6">
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <p class="text-xs font-semibold uppercase text-slate-400">Pendaftar Tahun Terbaru</p>
-          <p id="kpiPendaftar" class="text-2xl font-bold text-blue-950 mt-1">-</p>
-          <p id="kpiPendaftarSub" class="text-xs text-slate-500 mt-1">-</p>
-        </div>
-        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <p class="text-xs font-semibold uppercase text-slate-400">Total Mahasiswa (MasterData)</p>
-          <p id="kpiTotalMhs" class="text-2xl font-bold text-blue-950 mt-1">-</p>
-          <p id="kpiTotalProv" class="text-xs text-slate-500 mt-1">-</p>
-        </div>
-        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <p class="text-xs font-semibold uppercase text-slate-400">Rerata IPK Lulusan</p>
-          <p id="kpiAvgIpk" class="text-2xl font-bold text-emerald-700 mt-1">-</p>
-          <p id="kpiTotalLulusan" class="text-xs text-slate-500 mt-1">-</p>
-        </div>
-        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <p class="text-xs font-semibold uppercase text-slate-400">Rerata Lama Studi &amp; TA</p>
-          <p id="kpiLamaStudi" class="text-2xl font-bold text-amber-600 mt-1">-</p>
-          <p id="kpiLamaTa" class="text-xs text-slate-500 mt-1">-</p>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <h3 class="font-bold text-slate-800 mb-3">Tren Animo, Lolos Seleksi &amp; Registrasi</h3>
-          <div class="h-72"><canvas id="chartOverviewAnimo"></canvas></div>
-        </div>
-        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <h3 class="font-bold text-slate-800 mb-3">10 Provinsi Asal Mahasiswa Terbanyak</h3>
-          <div class="h-72"><canvas id="chartOverviewProv"></canvas></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== TAB 2: ANIMO & SELEKSI ==================== -->
-    <section id="tab-animo" class="tab-panel hidden space-y-6">
-      <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 class="font-bold text-lg text-slate-800">Animo Pendaftar &amp; Seleksi per Prodi</h2>
-          <p class="text-xs text-slate-500">Perbandingan Pendaftar, Lolos Seleksi, dan Jumlah Mahasiswa Registrasi</p>
-        </div>
-        <div class="flex flex-wrap gap-2">
-          <select id="filterAnimoJenjang" onchange="renderAnimoSection()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm">
-            <option value="ALL">Semua Jenjang (S2 &amp; S3)</option>
-            <option value="S2">Hanya S2</option>
-            <option value="S3">Hanya S3</option>
-          </select>
-          <select id="filterAnimoTahun" onchange="renderAnimoSection()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm"></select>
-        </div>
-      </div>
-
-      <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-        <h3 class="font-bold text-slate-800 mb-3">Perbandingan per Program Studi (<span id="labelTahunAnimo">-</span>)</h3>
-        <div class="h-80"><canvas id="chartAnimoProdi"></canvas></div>
-      </div>
-
-      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div class="overflow-x-auto">
-          <table class="w-full text-sm text-left">
-            <thead class="bg-slate-100 text-slate-600 text-xs uppercase">
-              <tr>
-                <th class="px-4 py-3">Kode</th>
-                <th class="px-4 py-3">Program Studi</th>
-                <th class="px-4 py-3">Jenjang</th>
-                <th class="px-4 py-3 text-right">Pendaftar</th>
-                <th class="px-4 py-3 text-right">Lolos Seleksi</th>
-                <th class="px-4 py-3 text-right">Jml MHS</th>
-                <th class="px-4 py-3 text-right">Rasio Lolos</th>
-              </tr>
-            </thead>
-            <tbody id="tbodyAnimo" class="divide-y divide-slate-100"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== TAB 3: SEBARAN PROVINSI ==================== -->
-    <section id="tab-provinsi" class="tab-panel hidden space-y-6">
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <h3 class="font-bold text-slate-800 mb-3">Status Mahasiswa</h3>
-          <div class="h-64"><canvas id="chartProvStatus"></canvas></div>
-        </div>
-        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <h3 class="font-bold text-slate-800 mb-3">Sumber Biaya</h3>
-          <div class="h-64"><canvas id="chartProvBiaya"></canvas></div>
-        </div>
-        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <h3 class="font-bold text-slate-800 mb-3">Komposisi Jenjang</h3>
-          <div class="h-64"><canvas id="chartProvJenjang"></canvas></div>
-        </div>
-      </div>
-
-      <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-        <h3 class="font-bold text-slate-800 mb-3">Jumlah Mahasiswa Masuk per Angkatan</h3>
-        <div class="h-64"><canvas id="chartProvAngkatan"></canvas></div>
-      </div>
-
-      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
-        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <h3 class="font-bold text-slate-800">Rekap Persentase Mahasiswa per Provinsi</h3>
-          <input id="searchProvinsi" oninput="renderProvinsiTable()" type="text" placeholder="Cari provinsi..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm w-60" />
-        </div>
-        <div class="overflow-x-auto max-h-[420px]">
-          <table class="w-full text-sm text-left">
-            <thead class="bg-slate-100 text-slate-600 text-xs uppercase sticky top-0">
-              <tr>
-                <th class="px-4 py-3 w-12">#</th>
-                <th class="px-4 py-3">Provinsi</th>
-                <th class="px-4 py-3 text-right">Jumlah Mahasiswa</th>
-                <th class="px-4 py-3 text-right">Persentase</th>
-                <th class="px-4 py-3 w-48">Proporsi</th>
-              </tr>
-            </thead>
-            <tbody id="tbodyProvinsi" class="divide-y divide-slate-100"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== TAB 4: KINERJA LULUSAN ==================== -->
-    <section id="tab-lulusan" class="tab-panel hidden space-y-6">
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <h3 class="font-bold text-slate-800 mb-1">Rerata Lama Studi vs Lama TA (Semester)</h3>
-          <p class="text-xs text-slate-400 mb-3">15 prodi dengan jumlah lulusan terbanyak</p>
-          <div class="h-80"><canvas id="chartLulusanLama"></canvas></div>
-        </div>
-        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <h3 class="font-bold text-slate-800 mb-1">Jumlah Lulusan per Tahun</h3>
-          <p class="text-xs text-slate-400 mb-3">Total seluruh jenjang S2 &amp; S3</p>
-          <div class="h-80"><canvas id="chartLulusanTahun"></canvas></div>
-        </div>
-      </div>
-
-      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div class="p-4 border-b border-slate-100">
-          <h3 class="font-bold text-slate-800">Ringkasan Kinerja Lulusan per Program Studi</h3>
-        </div>
-        <div class="overflow-x-auto">
-          <table class="w-full text-sm text-left">
-            <thead class="bg-slate-100 text-slate-600 text-xs uppercase">
-              <tr>
-                <th class="px-4 py-3">Program Studi</th>
-                <th class="px-4 py-3">Jenjang</th>
-                <th class="px-4 py-3 text-right">Jml Lulusan</th>
-                <th class="px-4 py-3 text-right">Lama Studi (Smt)</th>
-                <th class="px-4 py-3 text-right">Lama TA (Smt)</th>
-                <th class="px-4 py-3 text-right">Rerata IPK</th>
-                <th class="px-4 py-3 text-right">Min / Max IPK</th>
-              </tr>
-            </thead>
-            <tbody id="tbodyLulusan" class="divide-y divide-slate-100"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== TAB 5: PANEL ADMIN ==================== -->
-    <section id="tab-admin" class="tab-panel hidden space-y-5">
-      <div class="bg-white rounded-xl border border-slate-200 shadow-sm">
-        <div class="flex flex-wrap border-b border-slate-200 px-4 pt-3 gap-4">
-          <button onclick="switchAdminSubtab('mhs')" data-subtab="mhs" class="subtab-btn active pb-3 text-sm text-slate-600">
-            Detail Mahasiswa (MasterData)
-          </button>
-          <button onclick="switchAdminSubtab('lulusan')" data-subtab="lulusan" class="subtab-btn pb-3 text-sm text-slate-600">
-            Detail Lulusan &amp; SK Pembimbing
-          </button>
-          <button onclick="switchAdminSubtab('dosen')" data-subtab="dosen" class="subtab-btn pb-3 text-sm text-slate-600">
-            Rekap Beban Dosen Pembimbing
-          </button>
-        </div>
-
-        <!-- SUBTAB: DETAIL MAHASISWA -->
-        <div id="admin-sub-mhs" class="p-5 space-y-4">
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-            <input id="admMhsSearch" type="text" placeholder="Cari NIM atau Nama..." class="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
-            <select id="admMhsProdi" class="border border-slate-300 rounded-lg px-3 py-2 text-sm">
-              <option value="">Semua Prodi</option>
-            </select>
-            <input id="admMhsAngkatan" type="text" placeholder="Angkatan (mis. 2022)" class="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
-            <input id="admMhsStatus" type="text" placeholder="Status (Lulus / DO / Aktif)" class="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
-            <button onclick="fetchAdminMahasiswa(1)" class="bg-blue-900 hover:bg-blue-800 text-white rounded-lg px-4 py-2 text-sm font-medium">
-              Tampilkan Data
-            </button>
-          </div>
-
-          <div id="admMhsInfo" class="text-xs text-slate-500">Klik "Tampilkan Data" untuk memuat rincian mahasiswa.</div>
-
-          <div class="overflow-x-auto border border-slate-200 rounded-lg">
-            <table class="w-full text-xs sm:text-sm text-left">
-              <thead class="bg-slate-100 text-slate-600 text-xs uppercase">
-                <tr>
-                  <th class="px-3 py-2.5">NIM</th>
-                  <th class="px-3 py-2.5">Nama</th>
-                  <th class="px-3 py-2.5">Prodi</th>
-                  <th class="px-3 py-2.5">Jenjang</th>
-                  <th class="px-3 py-2.5">Angkatan</th>
-                  <th class="px-3 py-2.5">Status</th>
-                  <th class="px-3 py-2.5 text-right">IPK</th>
-                  <th class="px-3 py-2.5">Kab/Kota &amp; Provinsi</th>
-                  <th class="px-3 py-2.5">Biaya</th>
-                </tr>
-              </thead>
-              <tbody id="tbodyAdmMhs" class="divide-y divide-slate-100"></tbody>
-            </table>
-          </div>
-
-          <div id="admMhsPager" class="flex items-center justify-between text-xs text-slate-600"></div>
-        </div>
-
-        <!-- SUBTAB: DETAIL LULUSAN -->
-        <div id="admin-sub-lulusan" class="hidden p-5 space-y-4">
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <input id="admLulSearch" type="text" placeholder="Cari NIM, Nama, atau Dosen..." class="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
-            <select id="admLulProdi" class="border border-slate-300 rounded-lg px-3 py-2 text-sm">
-              <option value="">Semua Prodi</option>
-            </select>
-            <input id="admLulTahun" type="text" placeholder="Tahun Lulus (mis. 2020)" class="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
-            <button onclick="fetchAdminLulusan(1)" class="bg-blue-900 hover:bg-blue-800 text-white rounded-lg px-4 py-2 text-sm font-medium">
-              Tampilkan Data
-            </button>
-          </div>
-
-          <div id="admLulInfo" class="text-xs text-slate-500">Klik "Tampilkan Data" untuk memuat rincian lulusan &amp; pembimbing.</div>
-
-          <div class="overflow-x-auto border border-slate-200 rounded-lg">
-            <table class="w-full text-xs sm:text-sm text-left">
-              <thead class="bg-slate-100 text-slate-600 text-xs uppercase">
-                <tr>
-                  <th class="px-3 py-2.5">NIM</th>
-                  <th class="px-3 py-2.5">Nama</th>
-                  <th class="px-3 py-2.5">Prodi / Jjg</th>
-                  <th class="px-3 py-2.5">Tgl Lulus</th>
-                  <th class="px-3 py-2.5 text-right">Studi/TA (Smt)</th>
-                  <th class="px-3 py-2.5 text-right">IPK</th>
-                  <th class="px-3 py-2.5">Pembimbing 1</th>
-                  <th class="px-3 py-2.5">Pembimbing 2 / 3</th>
-                  <th class="px-3 py-2.5">No. SK</th>
-                </tr>
-              </thead>
-              <tbody id="tbodyAdmLul" class="divide-y divide-slate-100"></tbody>
-            </table>
-          </div>
-
-          <div id="admLulPager" class="flex items-center justify-between text-xs text-slate-600"></div>
-        </div>
-
-        <!-- SUBTAB: REKAP DOSEN PEMBIMBING -->
-        <div id="admin-sub-dosen" class="hidden p-5 space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <p class="text-xs text-slate-500">Rekap otomatis mengikuti filter di sub-tab Detail Lulusan (atau klik Muat Data Dosen untuk seluruh data).</p>
-            <div class="flex gap-2">
-              <input id="searchDosen" oninput="renderRekapDosen()" type="text" placeholder="Cari nama dosen..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm" />
-              <button onclick="fetchAdminLulusan(1)" class="bg-blue-900 hover:bg-blue-800 text-white rounded-lg px-3 py-1.5 text-xs font-medium">
-                Muat Data Dosen
-              </button>
-            </div>
-          </div>
-
-          <div class="overflow-x-auto border border-slate-200 rounded-lg max-h-[460px]">
-            <table class="w-full text-sm text-left">
-              <thead class="bg-slate-100 text-slate-600 text-xs uppercase sticky top-0">
-                <tr>
-                  <th class="px-4 py-2.5 w-12">#</th>
-                  <th class="px-4 py-2.5">Nama Dosen Pembimbing</th>
-                  <th class="px-4 py-2.5 text-right">Pembimbing 1</th>
-                  <th class="px-4 py-2.5 text-right">Pembimbing 2</th>
-                  <th class="px-4 py-2.5 text-right">Pembimbing 3</th>
-                  <th class="px-4 py-2.5 text-right">Total Bimbingan</th>
-                </tr>
-              </thead>
-              <tbody id="tbodyAdmDosen" class="divide-y divide-slate-100"></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </section>
-  </main>
+    <!-- IFRAME KONTEN MODUL -->
+    <main class="flex-1 relative bg-slate-50 overflow-hidden">
+      <iframe
+        id="contentFrame"
+        title="Konten Modul SPS UNNES"
+        class="w-full h-full border-0 bg-slate-50"
+      ></iframe>
+    </main>
+  </div>
 
   <!-- MODAL LOGIN ADMIN -->
   <div id="loginModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
@@ -394,347 +113,107 @@
     </div>
   </div>
 
-  <!-- FOOTER -->
-  <footer class="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-400">
-    Sistem Informasi Akademik Sekolah Pascasarjana UNNES &bull; Data publik hanya menampilkan hasil agregasi.
-  </footer>
-
   <script>
-    // =========================================================================
-    // KONFIGURASI API GOOGLE APPS SCRIPT ANDA
-    // =========================================================================
-    const API_URL = "https://script.google.com/macros/s/AKfycbybwIiJUmPJyqVDgvTV2p0lypAm2sJBKnN8UHc1tSqwPSbqY877wVJGXx-WyEF_3BtJmw/exec";
+    let activeMenuId = null;
 
-    let PUBLIC_DATA = null;
-    let REKAP_DOSEN = [];
-    const CHARTS = {};
-
-    // =========================================================================
-    // INISIALISASI
-    // =========================================================================
     document.addEventListener("DOMContentLoaded", () => {
       syncAdminUI();
-      loadPublicData();
+      loadRouteFromHash();
+      window.addEventListener("hashchange", loadRouteFromHash);
     });
 
-    function escapeHtml(str) {
-      return String(str ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#39;");
-    }
-
-    function fmtNum(n) {
-      return Number(n || 0).toLocaleString("id-ID");
-    }
-
-    function fmtIpk(v) {
-      const num = Number(v || 0);
-      return num > 0 ? num.toFixed(2) : "-";
-    }
-
-    function makeChart(id, config) {
-      if (CHARTS[id]) CHARTS[id].destroy();
-      const ctx = document.getElementById(id).getContext("2d");
-      CHARTS[id] = new Chart(ctx, config);
-    }
-
-    // =========================================================================
-    // NAVIGASI TAB
-    // =========================================================================
-    function switchTab(tabName) {
-      document.querySelectorAll(".tab-btn").forEach(btn => {
-        btn.classList.toggle("active", btn.dataset.tab === tabName);
-      });
-      document.querySelectorAll(".tab-panel").forEach(panel => {
-        panel.classList.add("hidden");
-      });
-      const target = document.getElementById("tab-" + tabName);
-      if (target) target.classList.remove("hidden");
-    }
-
-    function switchAdminSubtab(sub) {
-      document.querySelectorAll(".subtab-btn").forEach(btn => {
-        btn.classList.toggle("active", btn.dataset.subtab === sub);
-      });
-      ["mhs", "lulusan", "dosen"].forEach(k => {
-        document.getElementById("admin-sub-" + k).classList.toggle("hidden", k !== sub);
-      });
-      if (sub === "dosen" && REKAP_DOSEN.length === 0) {
-        fetchAdminLulusan(1);
+    function toggleSidebar(open) {
+      const sb = document.getElementById("sidebar");
+      const bd = document.getElementById("mobileBackdrop");
+      if (open) {
+        sb.classList.remove("-translate-x-full");
+        bd.classList.remove("hidden");
+      } else {
+        sb.classList.add("-translate-x-full");
+        bd.classList.add("hidden");
       }
     }
 
-    // =========================================================================
-    // AMBIL DATA PUBLIK (GET)
-    // =========================================================================
-    async function loadPublicData() {
-      document.getElementById("loadingBox").classList.remove("hidden");
-      document.getElementById("errorBox").classList.add("hidden");
-      document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
+    function renderSidebar() {
+      const isAdmin = SPS.isAdmin();
+      const menus = SPS_CONFIG.MENUS.filter((m) => !m.adminOnly || isAdmin);
+      const groups = {};
 
-      try {
-        const res = await fetch(API_URL);
-        const json = await res.json();
-        if (json.status !== "success") {
-          throw new Error(json.message || "Respon server tidak valid.");
-        }
-
-        PUBLIC_DATA = json.data;
-        document.getElementById("lastUpdated").textContent = "Pembaruan data: " + (json.generatedAt || "-");
-
-        populateFilters();
-        renderOverview();
-        renderAnimoSection();
-        renderProvinsiSection();
-        renderLulusanSection();
-
-        document.getElementById("loadingBox").classList.add("hidden");
-        switchTab("overview");
-      } catch (err) {
-        document.getElementById("loadingBox").classList.add("hidden");
-        document.getElementById("errorMessage").textContent = err.message;
-        document.getElementById("errorBox").classList.remove("hidden");
-      }
-    }
-
-    function populateFilters() {
-      const years = PUBLIC_DATA.animo.tahunTersedia || [];
-      const selTahun = document.getElementById("filterAnimoTahun");
-      selTahun.innerHTML = years.map(y => `<option value="${escapeHtml(y)}">Tahun ${escapeHtml(y)}</option>`).join("");
-      if (years.length > 0) selTahun.value = years[years.length - 1];
-
-      const prodiList = (PUBLIC_DATA.provinsi.byProdi || []).map(p => p.prodi).sort();
-      const optProdi = `<option value="">Semua Prodi</option>` + prodiList.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join("");
-      document.getElementById("admMhsProdi").innerHTML = optProdi;
-
-      const lulProdiList = [...new Set((PUBLIC_DATA.lulusan.perProdi || []).map(p => p.prodi))].sort();
-      document.getElementById("admLulProdi").innerHTML = `<option value="">Semua Prodi</option>` + lulProdiList.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join("");
-    }
-
-    // =========================================================================
-    // RENDER TAB 1: OVERVIEW
-    // =========================================================================
-    function renderOverview() {
-      const tren = PUBLIC_DATA.animo.trenTahunan || [];
-      const latest = tren[tren.length - 1] || { tahun: "-", pendaftar: 0, lolos: 0, mhs: 0, rasioLolosPersen: 0 };
-      const prov = PUBLIC_DATA.provinsi;
-      const lul = PUBLIC_DATA.lulusan;
-
-      const lnText = prov.totalLuarNegeri > 0 ? ` (+${fmtNum(prov.totalLuarNegeri)} Luar Negeri)` : "";
-
-      document.getElementById("kpiPendaftar").textContent = fmtNum(latest.pendaftar);
-      document.getElementById("kpiPendaftarSub").textContent = `Tahun ${latest.tahun} • Lolos ${fmtNum(latest.lolos)} (${latest.rasioLolosPersen}%)`;
-      document.getElementById("kpiTotalMhs").textContent = fmtNum(prov.totalMahasiswa);
-      document.getElementById("kpiTotalProv").textContent = `Tersebar di ${fmtNum(prov.totalProvinsi)} Provinsi${lnText}`;
-      document.getElementById("kpiAvgIpk").textContent = fmtIpk(lul.rerataIpk);
-      document.getElementById("kpiTotalLulusan").textContent = `Dari ${fmtNum(lul.totalLulusan)} data lulusan tercatat`;
-      document.getElementById("kpiLamaStudi").textContent = `${lul.rerataLamaStudiSmt || "-"} Smt`;
-      document.getElementById("kpiLamaTa").textContent = `Rerata penyelesaian TA: ${lul.rerataLamaTaSmt || "-"} Semester`;
-
-      makeChart("chartOverviewAnimo", {
-        type: "bar",
-        data: {
-          labels: tren.map(t => t.tahun),
-          datasets: [
-            { label: "Pendaftar", data: tren.map(t => t.pendaftar), backgroundColor: "#1e3a8a" },
-            { label: "Lolos Seleksi", data: tren.map(t => t.lolos), backgroundColor: "#3b82f6" },
-            { label: "Registrasi MHS", data: tren.map(t => t.mhs), backgroundColor: "#f59e0b" }
-          ]
-        },
-        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } } }
+      menus.forEach((m) => {
+        const g = m.group || "Menu";
+        if (!groups[g]) groups[g] = [];
+        groups[g].push(m);
       });
 
-      const top10 = (prov.byProvinsi || []).filter(p => p.provinsi !== "Luar Negeri" && p.provinsi !== "Tidak Diketahui").slice(0, 10);
-      makeChart("chartOverviewProv", {
-        type: "bar",
-        data: {
-          labels: top10.map(p => p.provinsi),
-          datasets: [{ label: "Jumlah Mahasiswa", data: top10.map(p => p.jumlah), backgroundColor: "#0284c7" }]
-        },
-        options: {
-          indexAxis: "y",
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { display: false } }
-        }
-      });
-    }
+      const container = document.getElementById("sidebarMenu");
+      container.innerHTML = Object.keys(groups).map((groupName) => {
+        const itemsHtml = groups[groupName].map((m) => {
+          const isActive = m.id === activeMenuId;
+          return `
+            <button
+              onclick="selectMenu('${SPS.escapeHtml(m.id)}')"
+              class="menu-item ${isActive ? "active" : "border-l-[3px] border-transparent text-blue-100/90 hover:bg-blue-900/70 hover:text-white"} w-full text-left px-3 py-2.5 rounded-r-lg text-sm transition flex items-center justify-between"
+            >
+              <span>${SPS.escapeHtml(m.label)}</span>
+              ${m.adminOnly ? '<span class="text-[10px] bg-amber-400/20 text-amber-300 px-1.5 py-0.5 rounded">Admin</span>' : ""}
+            </button>
+          `;
+        }).join("");
 
-    // =========================================================================
-    // RENDER TAB 2: ANIMO
-    // =========================================================================
-    function renderAnimoSection() {
-      const jenjang = document.getElementById("filterAnimoJenjang").value;
-      const tahun = document.getElementById("filterAnimoTahun").value;
-      document.getElementById("labelTahunAnimo").textContent = tahun;
-
-      const list = (PUBLIC_DATA.animo.perProdi || []).filter(r => jenjang === "ALL" || r.jenjang === jenjang);
-
-      makeChart("chartAnimoProdi", {
-        type: "bar",
-        data: {
-          labels: list.map(r => `${r.prodi} (${r.jenjang})`),
-          datasets: [
-            { label: "Pendaftar", data: list.map(r => (r.perTahun[tahun]?.pendaftar || 0)), backgroundColor: "#1e3a8a" },
-            { label: "Lolos Seleksi", data: list.map(r => (r.perTahun[tahun]?.lolos || 0)), backgroundColor: "#3b82f6" },
-            { label: "Jml MHS", data: list.map(r => (r.perTahun[tahun]?.mhs || 0)), backgroundColor: "#f59e0b" }
-          ]
-        },
-        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } } }
-      });
-
-      const tbody = document.getElementById("tbodyAnimo");
-      tbody.innerHTML = list.map(r => {
-        const d = r.perTahun[tahun] || { pendaftar: 0, lolos: 0, mhs: 0 };
-        const rasio = d.pendaftar > 0 ? ((d.lolos / d.pendaftar) * 100).toFixed(1) + "%" : "-";
         return `
-          <tr class="hover:bg-slate-50">
-            <td class="px-4 py-2.5 font-mono text-xs">${escapeHtml(r.kode)}</td>
-            <td class="px-4 py-2.5 font-medium">${escapeHtml(r.prodi)}</td>
-            <td class="px-4 py-2.5"><span class="px-2 py-0.5 text-xs rounded-full ${r.jenjang === "S3" ? "bg-amber-100 text-amber-800" : "bg-blue-100 text-blue-800"}">${escapeHtml(r.jenjang)}</span></td>
-            <td class="px-4 py-2.5 text-right">${fmtNum(d.pendaftar)}</td>
-            <td class="px-4 py-2.5 text-right">${fmtNum(d.lolos)}</td>
-            <td class="px-4 py-2.5 text-right font-semibold">${fmtNum(d.mhs)}</td>
-            <td class="px-4 py-2.5 text-right text-slate-600">${rasio}</td>
-          </tr>
+          <div>
+            <p class="px-3 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-blue-300/70">${SPS.escapeHtml(groupName)}</p>
+            <div class="space-y-1">${itemsHtml}</div>
+          </div>
         `;
       }).join("");
     }
 
-    // =========================================================================
-    // RENDER TAB 3: PROVINSI
-    // =========================================================================
-    function renderProvinsiSection() {
-      const prov = PUBLIC_DATA.provinsi;
-      const palette = ["#1e3a8a", "#0284c7", "#f59e0b", "#10b981", "#e11d48", "#8b5cf6", "#14b8a6", "#94a3b8"];
-
-      const buildDoughnut = (id, obj) => {
-        const entries = Object.entries(obj || {}).sort((a, b) => b[1] - a[1]);
-        makeChart(id, {
-          type: "doughnut",
-          data: {
-            labels: entries.map(e => e[0]),
-            datasets: [{ data: entries.map(e => e[1]), backgroundColor: palette }]
-          },
-          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } } }
-        });
-      };
-
-      buildDoughnut("chartProvStatus", prov.byStatus);
-      buildDoughnut("chartProvBiaya", prov.byBiaya);
-      buildDoughnut("chartProvJenjang", prov.byJenjang);
-
-      const angkatan = prov.byAngkatan || [];
-      makeChart("chartProvAngkatan", {
-        type: "line",
-        data: {
-          labels: angkatan.map(a => a.tahun),
-          datasets: [{
-            label: "Jumlah Mahasiswa",
-            data: angkatan.map(a => a.jumlah),
-            borderColor: "#1e3a8a",
-            backgroundColor: "rgba(30, 58, 138, 0.12)",
-            fill: true,
-            tension: 0.25
-          }]
-        },
-        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
-      });
-
-      renderProvinsiTable();
+    function selectMenu(menuId) {
+      if (window.location.hash !== "#" + menuId) {
+        window.location.hash = "#" + menuId;
+      } else {
+        loadMenu(menuId);
+      }
+      toggleSidebar(false);
     }
 
-    function renderProvinsiTable() {
-      const q = document.getElementById("searchProvinsi").value.trim().toLowerCase();
-      const rows = (PUBLIC_DATA.provinsi.byProvinsi || []).filter(p => p.provinsi.toLowerCase().includes(q));
-      const maxPct = Math.max(1, ...rows.map(r => r.persentase));
+    function loadRouteFromHash() {
+      const hashId = (window.location.hash || "").replace(/^#/, "").trim();
+      const target = SPS_CONFIG.MENUS.find((m) => m.id === hashId);
 
-      document.getElementById("tbodyProvinsi").innerHTML = rows.map((r, i) => `
-        <tr class="hover:bg-slate-50">
-          <td class="px-4 py-2.5 text-slate-400">${i + 1}</td>
-          <td class="px-4 py-2.5 font-medium">${escapeHtml(r.provinsi)}</td>
-          <td class="px-4 py-2.5 text-right">${fmtNum(r.jumlah)}</td>
-          <td class="px-4 py-2.5 text-right font-semibold">${r.persentase}%</td>
-          <td class="px-4 py-2.5">
-            <div class="w-full bg-slate-100 rounded-full h-2">
-              <div class="bg-blue-700 h-2 rounded-full" style="width:${Math.min(100, (r.persentase / maxPct) * 100)}%"></div>
-            </div>
-          </td>
-        </tr>
-      `).join("");
+      if (target && (!target.adminOnly || SPS.isAdmin())) {
+        loadMenu(target.id);
+      } else {
+        loadMenu(SPS_CONFIG.MENUS[0].id);
+      }
     }
 
-    // =========================================================================
-    // RENDER TAB 4: LULUSAN
-    // =========================================================================
-    function renderLulusanSection() {
-      const lul = PUBLIC_DATA.lulusan;
-      const perProdi = lul.perProdi || [];
-      const topProdi = perProdi.slice(0, 15);
-      const perTahun = lul.perTahun || [];
+    function loadMenu(menuId) {
+      const item = SPS_CONFIG.MENUS.find((m) => m.id === menuId) || SPS_CONFIG.MENUS[0];
+      if (!item) return;
 
-      makeChart("chartLulusanLama", {
-        type: "bar",
-        data: {
-          labels: topProdi.map(p => `${p.prodi} (${p.jenjang})`),
-          datasets: [
-            { label: "Lama Studi (Smt)", data: topProdi.map(p => p.rerataLamaStudiSmt), backgroundColor: "#1e3a8a" },
-            { label: "Lama TA (Smt)", data: topProdi.map(p => p.rerataLamaTaSmt), backgroundColor: "#f59e0b" }
-          ]
-        },
-        options: {
-          indexAxis: "y",
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { position: "bottom" } }
-        }
-      });
+      activeMenuId = item.id;
+      document.getElementById("pageTitle").textContent = item.label;
+      document.getElementById("pageSubtitle").textContent = item.subtitle || "";
+      document.title = `${item.label} — SPS UNNES`;
 
-      makeChart("chartLulusanTahun", {
-        type: "line",
-        data: {
-          labels: perTahun.map(t => t.tahun),
-          datasets: [{
-            label: "Jumlah Lulusan",
-            data: perTahun.map(t => t.jumlah),
-            borderColor: "#10b981",
-            backgroundColor: "rgba(16, 185, 129, 0.15)",
-            fill: true,
-            tension: 0.3
-          }]
-        },
-        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } } }
-      });
-
-      document.getElementById("tbodyLulusan").innerHTML = perProdi.map(p => {
-        const hasIpk = Number(p.rerataIpk || 0) > 0;
-        return `
-          <tr class="hover:bg-slate-50">
-            <td class="px-4 py-2.5 font-medium">${escapeHtml(p.prodi)}</td>
-            <td class="px-4 py-2.5">${escapeHtml(p.jenjang)}</td>
-            <td class="px-4 py-2.5 text-right">${fmtNum(p.jumlah)}</td>
-            <td class="px-4 py-2.5 text-right">${p.rerataLamaStudiSmt}</td>
-            <td class="px-4 py-2.5 text-right">${p.rerataLamaTaSmt}</td>
-            <td class="px-4 py-2.5 text-right font-semibold ${hasIpk ? "text-emerald-700" : "text-slate-400"}">${fmtIpk(p.rerataIpk)}</td>
-            <td class="px-4 py-2.5 text-right text-slate-500">${hasIpk ? `${fmtIpk(p.minIpk)} / ${fmtIpk(p.maxIpk)}` : "-"}</td>
-          </tr>
-        `;
-      }).join("");
+      const frame = document.getElementById("contentFrame");
+      frame.src = item.file;
+      renderSidebar();
     }
 
-    // =========================================================================
-    // AUTENTIKASI & ENDPOINT ADMIN (POST text/plain bebas CORS)
-    // =========================================================================
-    async function postToGAS(payload) {
-      const res = await fetch(API_URL, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(payload)
-      });
-      return await res.json();
+    function reloadActiveFrame() {
+      if (activeMenuId) loadMenu(activeMenuId);
+    }
+
+    function syncAdminUI() {
+      const isLoggedIn = SPS.isAdmin();
+      document.getElementById("btnOpenLogin").classList.toggle("hidden", isLoggedIn);
+      document.getElementById("btnLogout").classList.toggle("hidden", !isLoggedIn);
+      document.getElementById("btnClearCache").classList.toggle("hidden", !isLoggedIn);
+      document.getElementById("sidebarAdminBadge").classList.toggle("hidden", !isLoggedIn);
+      renderSidebar();
     }
 
     function openLoginModal() {
@@ -747,15 +226,6 @@
       document.getElementById("loginModal").classList.add("hidden");
     }
 
-    function syncAdminUI() {
-      const isLoggedIn = !!sessionStorage.getItem("sps_admin_token");
-      document.getElementById("btnOpenLogin").classList.toggle("hidden", isLoggedIn);
-      document.getElementById("btnLogout").classList.toggle("hidden", !isLoggedIn);
-      document.getElementById("adminBadge").classList.toggle("hidden", !isLoggedIn);
-      document.getElementById("btnClearCache").classList.toggle("hidden", !isLoggedIn);
-      document.getElementById("navAdminTab").classList.toggle("hidden", !isLoggedIn);
-    }
-
     async function submitLogin(e) {
       e.preventDefault();
       const btn = document.getElementById("btnSubmitLogin");
@@ -765,19 +235,18 @@
       btn.textContent = "Memverifikasi...";
 
       try {
-        const res = await postToGAS({
+        const res = await SPS.postAPI({
           action: "login",
           username: document.getElementById("loginUser").value.trim(),
           password: document.getElementById("loginPass").value
         });
 
         if (res.status === "success") {
-          sessionStorage.setItem("sps_admin_token", res.token);
+          SPS.setToken(res.token);
           document.getElementById("loginPass").value = "";
           closeLoginModal();
           syncAdminUI();
-          switchTab("admin");
-          fetchAdminMahasiswa(1);
+          selectMenu("admin");
         } else {
           errBox.textContent = res.message || "Login gagal.";
           errBox.classList.remove("hidden");
@@ -792,165 +261,37 @@
     }
 
     async function logoutAdmin() {
-      const token = sessionStorage.getItem("sps_admin_token");
+      const token = SPS.getToken();
       if (token) {
-        try { await postToGAS({ action: "logout", token }); } catch (_) {}
+        try { await SPS.postAPI({ action: "logout", token }); } catch (_) {}
       }
-      sessionStorage.removeItem("sps_admin_token");
+      SPS.clearToken();
       syncAdminUI();
-      switchTab("overview");
+      const cur = SPS_CONFIG.MENUS.find((m) => m.id === activeMenuId);
+      if (cur && cur.adminOnly) {
+        selectMenu(SPS_CONFIG.MENUS[0].id);
+      }
     }
 
-    function handleUnauthorized() {
-      sessionStorage.removeItem("sps_admin_token");
+    function handleAdminUnauthorized() {
+      SPS.clearToken();
       syncAdminUI();
-      alert("Sesi admin sudah habis. Silakan login kembali.");
+      alert("Sesi admin sudah berakhir. Silakan login kembali.");
+      selectMenu(SPS_CONFIG.MENUS[0].id);
       openLoginModal();
     }
 
     async function clearServerCache() {
-      const token = sessionStorage.getItem("sps_admin_token");
+      const token = SPS.getToken();
       if (!token) return;
       try {
-        const res = await postToGAS({ action: "clearCache", token });
-        if (res.status === "unauthorized") return handleUnauthorized();
+        const res = await SPS.postAPI({ action: "clearCache", token });
+        if (res.status === "unauthorized") return handleAdminUnauthorized();
         alert(res.message || "Cache dibersihkan.");
-        loadPublicData();
+        reloadActiveFrame();
       } catch (err) {
         alert("Gagal membersihkan cache: " + err.message);
       }
-    }
-
-    // =========================================================================
-    // ADMIN: DETAIL MAHASISWA
-    // =========================================================================
-    async function fetchAdminMahasiswa(page) {
-      const token = sessionStorage.getItem("sps_admin_token");
-      if (!token) return handleUnauthorized();
-
-      const info = document.getElementById("admMhsInfo");
-      info.textContent = "Memuat data mahasiswa...";
-
-      try {
-        const res = await postToGAS({
-          action: "getMahasiswa",
-          token,
-          filters: {
-            search: document.getElementById("admMhsSearch").value.trim(),
-            prodi: document.getElementById("admMhsProdi").value,
-            angkatan: document.getElementById("admMhsAngkatan").value.trim(),
-            status: document.getElementById("admMhsStatus").value.trim(),
-            page: page,
-            limit: 50
-          }
-        });
-
-        if (res.status === "unauthorized") return handleUnauthorized();
-        if (res.status !== "success") {
-          info.textContent = "Error: " + (res.message || "Gagal memuat data.");
-          return;
-        }
-
-        const d = res.data;
-        info.textContent = `Menampilkan ${d.items.length} dari ${fmtNum(d.totalItems)} mahasiswa (Halaman ${d.page} / ${d.totalPages})`;
-
-        document.getElementById("tbodyAdmMhs").innerHTML = d.items.map(m => `
-          <tr class="hover:bg-slate-50">
-            <td class="px-3 py-2 font-mono text-xs">${escapeHtml(m.nim)}</td>
-            <td class="px-3 py-2 font-medium">${escapeHtml(m.nama)}</td>
-            <td class="px-3 py-2">${escapeHtml(m.prodi)}</td>
-            <td class="px-3 py-2">${escapeHtml(m.jenjang)}</td>
-            <td class="px-3 py-2">${escapeHtml(m.angkatan)}</td>
-            <td class="px-3 py-2">${escapeHtml(m.status)}</td>
-            <td class="px-3 py-2 text-right">${fmtIpk(m.ipk)}</td>
-            <td class="px-3 py-2">${escapeHtml(m.kabKota)}${m.kabKota ? ", " : ""}${escapeHtml(m.provinsi)}</td>
-            <td class="px-3 py-2">${escapeHtml(m.biaya)}</td>
-          </tr>
-        `).join("") || `<tr><td colspan="9" class="px-4 py-6 text-center text-slate-400">Tidak ada data yang cocok.</td></tr>`;
-
-        renderPager("admMhsPager", d.page, d.totalPages, "fetchAdminMahasiswa");
-      } catch (err) {
-        info.textContent = "Gagal menghubungi server: " + err.message;
-      }
-    }
-
-    // =========================================================================
-    // ADMIN: DETAIL LULUSAN & REKAP DOSEN
-    // =========================================================================
-    async function fetchAdminLulusan(page) {
-      const token = sessionStorage.getItem("sps_admin_token");
-      if (!token) return handleUnauthorized();
-
-      const info = document.getElementById("admLulInfo");
-      info.textContent = "Memuat data lulusan & dosen pembimbing...";
-
-      try {
-        const res = await postToGAS({
-          action: "getLulusan",
-          token,
-          filters: {
-            search: document.getElementById("admLulSearch").value.trim(),
-            prodi: document.getElementById("admLulProdi").value,
-            tahunLulus: document.getElementById("admLulTahun").value.trim(),
-            page: page,
-            limit: 50
-          }
-        });
-
-        if (res.status === "unauthorized") return handleUnauthorized();
-        if (res.status !== "success") {
-          info.textContent = "Error: " + (res.message || "Gagal memuat data.");
-          return;
-        }
-
-        const d = res.data;
-        REKAP_DOSEN = d.rekapDosen || [];
-        info.textContent = `Menampilkan ${d.items.length} dari ${fmtNum(d.totalItems)} lulusan (Halaman ${d.page} / ${d.totalPages})`;
-
-        document.getElementById("tbodyAdmLul").innerHTML = d.items.map(l => `
-          <tr class="hover:bg-slate-50">
-            <td class="px-3 py-2 font-mono text-xs">${escapeHtml(l.nim)}</td>
-            <td class="px-3 py-2 font-medium">${escapeHtml(l.nama)}</td>
-            <td class="px-3 py-2">${escapeHtml(l.prodi)} (${escapeHtml(l.jenjang)})</td>
-            <td class="px-3 py-2 whitespace-nowrap">${escapeHtml(l.tglLulus)}</td>
-            <td class="px-3 py-2 text-right">${l.lamaStudiSmt} / ${l.lamaTaSmt}</td>
-            <td class="px-3 py-2 text-right font-semibold">${fmtIpk(l.ipk)}</td>
-            <td class="px-3 py-2">${escapeHtml(l.dosbing1)}</td>
-            <td class="px-3 py-2">${escapeHtml(l.dosbing2)}${l.dosbing3 ? "<br>" + escapeHtml(l.dosbing3) : ""}</td>
-            <td class="px-3 py-2 text-xs text-slate-500">${escapeHtml(l.skPembimbing)}</td>
-          </tr>
-        `).join("") || `<tr><td colspan="9" class="px-4 py-6 text-center text-slate-400">Tidak ada data yang cocok.</td></tr>`;
-
-        renderPager("admLulPager", d.page, d.totalPages, "fetchAdminLulusan");
-        renderRekapDosen();
-      } catch (err) {
-        info.textContent = "Gagal menghubungi server: " + err.message;
-      }
-    }
-
-    function renderRekapDosen() {
-      const q = document.getElementById("searchDosen").value.trim().toLowerCase();
-      const list = REKAP_DOSEN.filter(d => d.dosen.toLowerCase().includes(q));
-      document.getElementById("tbodyAdmDosen").innerHTML = list.map((d, i) => `
-        <tr class="hover:bg-slate-50">
-          <td class="px-4 py-2.5 text-slate-400">${i + 1}</td>
-          <td class="px-4 py-2.5 font-medium">${escapeHtml(d.dosen)}</td>
-          <td class="px-4 py-2.5 text-right">${fmtNum(d.p1)}</td>
-          <td class="px-4 py-2.5 text-right">${fmtNum(d.p2)}</td>
-          <td class="px-4 py-2.5 text-right">${fmtNum(d.p3)}</td>
-          <td class="px-4 py-2.5 text-right font-bold text-blue-950">${fmtNum(d.total)}</td>
-        </tr>
-      `).join("") || `<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Belum ada data dosen dimuat.</td></tr>`;
-    }
-
-    function renderPager(elId, page, totalPages, fnName) {
-      document.getElementById(elId).innerHTML = `
-        <span>Halaman ${page} dari ${totalPages}</span>
-        <div class="flex gap-2">
-          <button ${page <= 1 ? "disabled" : ""} onclick="${fnName}(${page - 1})" class="px-3 py-1 rounded border border-slate-300 disabled:opacity-40 hover:bg-slate-100">Sebelumnya</button>
-          <button ${page >= totalPages ? "disabled" : ""} onclick="${fnName}(${page + 1})" class="px-3 py-1 rounded border border-slate-300 disabled:opacity-40 hover:bg-slate-100">Berikutnya</button>
-        </div>
-      `;
     }
   </script>
 </body>
