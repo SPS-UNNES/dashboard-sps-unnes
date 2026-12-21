@@ -38,13 +38,16 @@
         <button onclick="exportNegaraCSV()" class="bg-teal-700 hover:bg-teal-600 text-white text-xs sm:text-sm font-medium px-3.5 py-1.5 rounded-lg transition">
           Ekspor CSV Negara
         </button>
+        <button onclick="exportProdiLNCSV()" class="bg-slate-800 hover:bg-slate-700 text-white text-xs sm:text-sm font-medium px-3.5 py-1.5 rounded-lg transition">
+          Ekspor CSV Prodi LN
+        </button>
       </div>
     </div>
 
     <!-- LOADING -->
     <div id="loadingBox" class="bg-white rounded-xl border border-slate-200 p-10 text-center shadow-sm">
       <div class="inline-block w-8 h-8 border-4 border-blue-900 border-t-transparent rounded-full animate-spin mb-3"></div>
-      <p class="text-slate-600 font-medium">Mengambil data sebaran provinsi, kota &amp; negara...</p>
+      <p class="text-slate-600 font-medium">Mengambil data sebaran provinsi, kota, negara &amp; prodi...</p>
     </div>
 
     <!-- ERROR -->
@@ -177,7 +180,7 @@
       <!-- ================================================================ -->
       <section id="sectionLuarNegeri" class="space-y-6 pt-2">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-teal-200 pb-2">
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <span class="w-2.5 h-2.5 rounded-full bg-teal-600"></span>
             <h3 class="font-bold text-base text-teal-900">Bagian 2: Khusus Mahasiswa Luar Negeri (Internasional)</h3>
             <span id="badgeLNCount" class="text-xs bg-teal-100 text-teal-800 font-semibold px-2.5 py-0.5 rounded-full"></span>
@@ -189,7 +192,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h4 class="font-bold text-slate-800">Peta Dunia Asal Negara Mahasiswa Internasional</h4>
-              <p id="worldMapInfo" class="text-xs text-slate-500 mt-0.5">Klik titik negara untuk melihat jumlah dan persentase</p>
+              <p id="worldMapInfo" class="text-xs text-slate-500 mt-0.5">Klik titik negara untuk melihat jumlah, persentase &amp; program studi</p>
             </div>
             <button onclick="resetWorldMapView()" class="text-xs bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 px-3 py-1.5 rounded-lg transition">
               Reset Zoom Dunia
@@ -217,8 +220,8 @@
                 id="searchNegara"
                 oninput="renderNegaraTable()"
                 type="text"
-                placeholder="Cari negara..."
-                class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs w-44 focus:outline-none focus:ring-2 focus:ring-teal-700"
+                placeholder="Cari negara / prodi..."
+                class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs w-48 focus:outline-none focus:ring-2 focus:ring-teal-700"
               />
             </div>
             <div class="overflow-auto h-80 border border-slate-100 rounded-lg">
@@ -226,7 +229,7 @@
                 <thead class="bg-teal-50 text-teal-900 text-[11px] uppercase sticky top-0">
                   <tr>
                     <th class="px-3 py-2.5 w-10">#</th>
-                    <th class="px-3 py-2.5">Negara</th>
+                    <th class="px-3 py-2.5">Negara &amp; Program Studi</th>
                     <th class="px-3 py-2.5 text-right">Jumlah</th>
                     <th class="px-3 py-2.5 text-right">% LN</th>
                     <th class="px-3 py-2.5 text-right">% Total</th>
@@ -236,6 +239,57 @@
               </table>
             </div>
           </div>
+        </div>
+
+        <!-- PRODI & JENJANG YANG MEMILIKI MAHASISWA LUAR NEGERI -->
+        <div class="bg-white p-5 rounded-xl border border-teal-200 shadow-sm space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+            <div>
+              <h4 class="font-bold text-slate-800">Program Studi dengan Mahasiswa Luar Negeri</h4>
+              <p id="lblCountProdiLN" class="text-xs text-slate-500 mt-0.5">Memuat rincian prodi...</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="filterJenjangProdiLN" onchange="renderProdiLNSection()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white text-slate-700">
+                <option value="ALL">Semua Jenjang (S2 &amp; S3)</option>
+                <option value="S2">Khusus S2 (Magister)</option>
+                <option value="S3">Khusus S3 (Doktor)</option>
+              </select>
+              <input
+                id="searchProdiLN"
+                oninput="renderProdiLNSection()"
+                type="text"
+                placeholder="Cari prodi / negara..."
+                class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs w-48 focus:outline-none focus:ring-2 focus:ring-teal-700"
+              />
+              <button onclick="exportProdiLNCSV()" class="bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-xs font-medium px-3 py-1.5 rounded-lg transition">
+                Ekspor CSV
+              </button>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <div id="legendJenjangProdiLN" class="flex flex-wrap items-center gap-4 text-xs text-slate-600"></div>
+            <div class="h-80"><canvas id="chartProdiLN"></canvas></div>
+          </div>
+
+          <div class="overflow-x-auto border border-slate-100 rounded-lg">
+            <table class="w-full text-xs sm:text-sm text-left min-w-[680px]">
+              <thead class="bg-teal-50 text-teal-900 text-[11px] uppercase">
+                <tr>
+                  <th class="px-3 py-2.5 w-10">#</th>
+                  <th class="px-3 py-2.5">Program Studi</th>
+                  <th class="px-3 py-2.5 text-center w-24">Jenjang</th>
+                  <th class="px-3 py-2.5 text-right w-24">Jumlah</th>
+                  <th class="px-3 py-2.5 text-right w-24">% LN</th>
+                  <th class="px-3 py-2.5">Asal Negara</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyProdiLN" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+          <p class="text-[11px] text-slate-400">
+            Catatan: Penamaan program studi mengikuti pencatatan pada MasterData (misalnya <i>Kesehatan Masyarakat</i> dan <i>Ilmu Kesehatan Masyarakat</i> tampil sesuai ejaan sumber).
+          </p>
         </div>
       </section>
 
@@ -370,7 +424,7 @@
     };
 
     // ------------------------------------------------------------------------
-    // KAMUS KOORDINAT: KABUPATEN / KOTA INDONESIA (MEMCAKUP SELURUH KOTA UTAMA)
+    // KAMUS KOORDINAT: KABUPATEN / KOTA INDONESIA
     // ------------------------------------------------------------------------
     const CITY_COORDS = {
       // Jawa Tengah
@@ -942,12 +996,10 @@
       let s = String(rawKota || "").toLowerCase().trim().replace(/\s+/g, " ").replace(/\.+$/, "");
       if (IGNORE_CITY_NAMES.has(s)) return null;
 
-      // Rapikan "kab.semarang" -> "kab. semarang" & "kota adm. jakarta timur" -> "kota jakarta timur"
       s = s.replace(/^kab\.(?!\s)/, "kab. ").replace(/^kota adm\.\s*/, "kota ");
       if (CITY_COORDS[s]) return s;
       if (CITY_ALIASES[s]) return CITY_ALIASES[s];
 
-      // Coba normalisasi isi setelah awalan kab./kota
       const m = s.match(/^(kab\.|kota)\s+(.+)$/);
       if (m) {
         const prefix = m[1];
@@ -992,7 +1044,6 @@
         if (CITY_COORDS[CITY_ALIASES[body]]) return CITY_ALIASES[body];
       }
 
-      // Tanpa awalan -> coba kab. lalu kota
       if (CITY_COORDS["kab. " + s]) return "kab. " + s;
       if (CITY_COORDS["kota " + s]) return "kota " + s;
       return null;
@@ -1025,7 +1076,6 @@
 
         renderAll();
 
-        // Pastikan ukuran peta Leaflet dihitung ulang setelah container tampil
         setTimeout(() => {
           if (indoMap) indoMap.invalidateSize();
           if (worldMap) {
@@ -1044,6 +1094,8 @@
       const totalAll = DATA.totalMahasiswa || 0;
       const totalDN = DATA.totalDalamNegeri ?? (DATA.byProvinsi || []).reduce((s, p) => s + p.jumlah, 0);
       const totalLN = DATA.totalLuarNegeri || 0;
+      const totalNegara = DATA.totalNegara || (DATA.byNegara || []).length;
+      const totalProdiLN = DATA.totalProdiLuarNegeri || new Set((DATA.byProdiLuarNegeri || []).map(p => p.prodi)).size;
       const pctDN = totalAll > 0 ? ((totalDN / totalAll) * 100).toFixed(2) : "0";
       const pctLN = totalAll > 0 ? ((totalLN / totalAll) * 100).toFixed(2) : "0";
       const topProv = (DATA.byProvinsi || [])[0] || { provinsi: "-", jumlah: 0, persentase: 0, persentaseTotal: 0 };
@@ -1058,24 +1110,25 @@
       document.getElementById("kpiTotalProv").textContent = `${SPS.fmtNum(DATA.totalProvinsi)} Provinsi (${pctDN}% dari total)`;
 
       document.getElementById("kpiTotalLN").textContent = SPS.fmtNum(totalLN);
-      document.getElementById("kpiTotalNegara").textContent = `${SPS.fmtNum(DATA.totalNegara || (DATA.byNegara || []).length)} Negara (${pctLN}% dari total)`;
-      document.getElementById("badgeLNCount").textContent = `${SPS.fmtNum(totalLN)} mahasiswa • ${SPS.fmtNum(DATA.totalNegara || 0)} negara`;
+      document.getElementById("kpiTotalNegara").textContent = `${SPS.fmtNum(totalNegara)} Negara • ${SPS.fmtNum(totalProdiLN)} Prodi (${pctLN}%)`;
+      document.getElementById("badgeLNCount").textContent = `${SPS.fmtNum(totalLN)} mahasiswa • ${SPS.fmtNum(totalNegara)} negara • ${SPS.fmtNum(totalProdiLN)} prodi`;
 
       document.getElementById("kpiTopProv").textContent = topProv.provinsi;
       document.getElementById("kpiTopProvSub").textContent = `${SPS.fmtNum(topProv.jumlah)} mhs (${topProv.persentase}% DN)`;
 
-      // Inisialisasi & gambar Peta Indonesia + Peta Dunia
+      // Peta Indonesia & Dunia
       initMaps();
       renderIndoMap();
       renderWorldMap();
 
-      // Grafik & Tabel Dalam Negeri
+      // Bagian 1: Dalam Negeri
       renderTopProvChart();
       renderProvinsiTable();
 
-      // Grafik & Tabel Luar Negeri
+      // Bagian 2: Luar Negeri + Rincian Prodi LN
       renderNegaraChart();
       renderNegaraTable();
+      renderProdiLNSection();
 
       // Bagian 3: Donat, Angkatan, Top Prodi
       const palette = ["#1e3a8a", "#0284c7", "#f59e0b", "#10b981", "#e11d48", "#8b5cf6", "#14b8a6", "#94a3b8"];
@@ -1129,9 +1182,9 @@
     }
 
     // ------------------------------------------------------------------------
-    // PETA LEAFLET: INDONESIA & DUNIA
+    // PETA LEAFLET: OPENSTREETMAP (GRATIS, TANPA API KEY)
     // ------------------------------------------------------------------------
-   function initMaps() {
+    function initMaps() {
       if (!indoMap) {
         indoMap = L.map("mapIndonesia", { scrollWheelZoom: false }).setView([-2.4, 118], 5);
         L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -1224,7 +1277,6 @@
         document.getElementById("indoMapFootnote").textContent =
           "Ukuran lingkaran proporsional terhadap jumlah mahasiswa. Data mahasiswa luar negeri ditampilkan terpisah pada Peta Dunia di Bagian 2.";
       } else {
-        // Mode Titik Kabupaten / Kota (otomatis gabungkan duplikat ejaan)
         const grouped = {};
         let totalMatchedMhs = 0;
         let unmatchedEntries = 0;
@@ -1298,6 +1350,10 @@
         coordsUsed.push(coord);
         const r = calcRadius(n.jumlah, maxVal, 6, 26);
 
+        const prodiHtml = (n.prodiList || []).map(p =>
+          `<div style="font-size:11px;line-height:1.45;color:#334155;">• ${SPS.escapeHtml(p.label)}: <b>${SPS.fmtNum(p.jumlah)}</b></div>`
+        ).join("");
+
         L.circleMarker(coord, {
           radius: r,
           color: "#115e59",
@@ -1307,11 +1363,17 @@
         })
           .bindTooltip(`${SPS.escapeHtml(n.negara)}: ${SPS.fmtNum(n.jumlah)} mhs`, { direction: "top" })
           .bindPopup(`
-            <div style="min-width:170px">
-              <strong>${SPS.escapeHtml(n.negara)}</strong><br/>
+            <div style="min-width:210px;max-width:270px">
+              <strong style="font-size:13px">${SPS.escapeHtml(n.negara)}</strong><br/>
               Jumlah: <b>${SPS.fmtNum(n.jumlah)}</b> mahasiswa<br/>
               Porsi Luar Negeri: <b>${n.persentase}%</b><br/>
               Porsi Total Kampus: <b>${n.persentaseTotal}%</b>
+              ${prodiHtml ? `
+                <div style="margin-top:6px;padding-top:6px;border-top:1px solid #e2e8f0;">
+                  <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#0f766e;margin-bottom:2px;">Program Studi</div>
+                  ${prodiHtml}
+                </div>
+              ` : ""}
             </div>
           `)
           .addTo(worldLayer);
@@ -1327,11 +1389,11 @@
       document.getElementById("worldMapFootnote").textContent =
         unmapped > 0
           ? `${unmapped} negara belum memiliki koordinat di kamus peta.`
-          : "Seluruh negara asal mahasiswa internasional terpetakan 100%.";
+          : "Seluruh negara asal mahasiswa internasional terpetakan 100%. Klik titik untuk melihat rincian program studi.";
     }
 
     // ------------------------------------------------------------------------
-    // GRAFIK & TABEL DALAM NEGERI
+    // BAGIAN 1: GRAFIK & TABEL DALAM NEGERI
     // ------------------------------------------------------------------------
     function renderTopProvChart() {
       if (!DATA) return;
@@ -1377,7 +1439,7 @@
     }
 
     // ------------------------------------------------------------------------
-    // GRAFIK & TABEL LUAR NEGERI
+    // BAGIAN 2: GRAFIK & TABEL NEGARA + PRODI LUAR NEGERI
     // ------------------------------------------------------------------------
     function renderNegaraChart() {
       if (!DATA) return;
@@ -1404,18 +1466,136 @@
     function renderNegaraTable() {
       if (!DATA) return;
       const q = document.getElementById("searchNegara").value.trim().toLowerCase();
-      const rows = (DATA.byNegara || []).filter(n => n.negara.toLowerCase().includes(q));
+      const rows = (DATA.byNegara || []).filter(n => {
+        if (!q) return true;
+        const inNegara = n.negara.toLowerCase().includes(q);
+        const inProdi = (n.prodiList || []).some(p => p.label.toLowerCase().includes(q));
+        return inNegara || inProdi;
+      });
       document.getElementById("lblCountNegara").textContent = `Menampilkan ${rows.length} negara asal`;
 
-      document.getElementById("tbodyNegara").innerHTML = rows.map((r, i) => `
-        <tr class="hover:bg-teal-50/50">
-          <td class="px-3 py-2 text-slate-400">${i + 1}</td>
-          <td class="px-3 py-2 font-medium">${SPS.escapeHtml(r.negara)}</td>
-          <td class="px-3 py-2 text-right">${SPS.fmtNum(r.jumlah)}</td>
-          <td class="px-3 py-2 text-right font-semibold text-teal-700">${r.persentase}%</td>
-          <td class="px-3 py-2 text-right text-slate-500">${r.persentaseTotal}%</td>
-        </tr>
-      `).join("") || `<tr><td colspan="5" class="px-3 py-6 text-center text-slate-400">Negara tidak ditemukan.</td></tr>`;
+      document.getElementById("tbodyNegara").innerHTML = rows.map((r, i) => {
+        const prodiSummary = (r.prodiList || [])
+          .map(p => `${SPS.escapeHtml(p.label)} (${SPS.fmtNum(p.jumlah)})`)
+          .join(", ");
+
+        return `
+          <tr class="hover:bg-teal-50/50 align-top">
+            <td class="px-3 py-2 text-slate-400">${i + 1}</td>
+            <td class="px-3 py-2">
+              <div class="font-medium text-slate-800">${SPS.escapeHtml(r.negara)}</div>
+              ${prodiSummary ? `<div class="text-[11px] text-slate-500 mt-0.5 leading-snug">${prodiSummary}</div>` : ""}
+            </td>
+            <td class="px-3 py-2 text-right">${SPS.fmtNum(r.jumlah)}</td>
+            <td class="px-3 py-2 text-right font-semibold text-teal-700">${r.persentase}%</td>
+            <td class="px-3 py-2 text-right text-slate-500">${r.persentaseTotal}%</td>
+          </tr>
+        `;
+      }).join("") || `<tr><td colspan="5" class="px-3 py-6 text-center text-slate-400">Negara atau prodi tidak ditemukan.</td></tr>`;
+    }
+
+    function getFilteredProdiLN() {
+      if (!DATA) return [];
+      const jenjang = document.getElementById("filterJenjangProdiLN").value;
+      const q = document.getElementById("searchProdiLN").value.trim().toLowerCase();
+      return (DATA.byProdiLuarNegeri || []).filter(item => {
+        if (jenjang !== "ALL" && item.jenjang !== jenjang) return false;
+        if (!q) return true;
+        const inProdi = item.prodi.toLowerCase().includes(q) || item.jenjang.toLowerCase().includes(q);
+        const inNegara = (item.negaraList || []).some(n => n.negara.toLowerCase().includes(q));
+        return inProdi || inNegara;
+      });
+    }
+
+    function renderProdiLNSection() {
+      if (!DATA) return;
+      const rawList = DATA.byProdiLuarNegeri || [];
+      const rows = getFilteredProdiLN();
+      const totalMhs = rows.reduce((s, r) => s + r.jumlah, 0);
+      const totalS2 = rows.filter(r => r.jenjang === "S2").reduce((s, r) => s + r.jumlah, 0);
+      const totalS3 = rows.filter(r => r.jenjang === "S3").reduce((s, r) => s + r.jumlah, 0);
+      const uniqueProdi = new Set(rows.map(r => r.prodi)).size;
+
+      if (rawList.length === 0) {
+        document.getElementById("lblCountProdiLN").textContent =
+          "Data rincian prodi luar negeri belum tersedia dari API.";
+      } else {
+        document.getElementById("lblCountProdiLN").textContent =
+          `Menampilkan ${rows.length} program (${uniqueProdi} prodi unik) • ${SPS.fmtNum(totalMhs)} mahasiswa internasional`;
+      }
+
+      document.getElementById("legendJenjangProdiLN").innerHTML = `
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-3 h-3 rounded-sm bg-teal-600 inline-block"></span>
+          S2 Magister: <b>${SPS.fmtNum(totalS2)}</b> mhs
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-3 h-3 rounded-sm bg-blue-900 inline-block"></span>
+          S3 Doktor: <b>${SPS.fmtNum(totalS3)}</b> mhs
+        </span>
+      `;
+
+      makeChart("chartProdiLN", {
+        type: "bar",
+        data: {
+          labels: rows.map(r => `${r.prodi} (${r.jenjang})`),
+          datasets: [{
+            label: "Mahasiswa Luar Negeri",
+            data: rows.map(r => r.jumlah),
+            backgroundColor: rows.map(r => r.jenjang === "S3" ? "#1e3a8a" : "#0d9488")
+          }]
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                afterLabel: (ctx) => {
+                  const r = rows[ctx.dataIndex];
+                  return r ? `Porsi LN: ${r.persentase}%` : "";
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              beginAtZero: true,
+              ticks: { precision: 0 }
+            }
+          }
+        }
+      });
+
+      document.getElementById("tbodyProdiLN").innerHTML = rows.map((r, i) => {
+        const badgeCls = r.jenjang === "S3"
+          ? "bg-blue-100 text-blue-900"
+          : "bg-teal-100 text-teal-800";
+        const negaraBadges = (r.negaraList || []).map(n => `
+          <span class="inline-flex items-center gap-1 bg-slate-100 text-slate-700 text-[11px] px-2 py-0.5 rounded-full">
+            ${SPS.escapeHtml(n.negara)} <b class="text-teal-800">${SPS.fmtNum(n.jumlah)}</b>
+          </span>
+        `).join(" ");
+
+        return `
+          <tr class="hover:bg-teal-50/40 align-top">
+            <td class="px-3 py-2.5 text-slate-400">${i + 1}</td>
+            <td class="px-3 py-2.5 font-medium text-slate-800">${SPS.escapeHtml(r.prodi)}</td>
+            <td class="px-3 py-2.5 text-center">
+              <span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full ${badgeCls}">
+                ${SPS.escapeHtml(r.jenjang)}
+              </span>
+            </td>
+            <td class="px-3 py-2.5 text-right font-semibold text-slate-800">${SPS.fmtNum(r.jumlah)}</td>
+            <td class="px-3 py-2.5 text-right font-semibold text-teal-700">${r.persentase}%</td>
+            <td class="px-3 py-2.5">
+              <div class="flex flex-wrap gap-1">${negaraBadges || "-"}</div>
+            </td>
+          </tr>
+        `;
+      }).join("") || `<tr><td colspan="6" class="px-3 py-6 text-center text-slate-400">Tidak ada program studi yang sesuai filter.</td></tr>`;
     }
 
     // ------------------------------------------------------------------------
@@ -1430,9 +1610,22 @@
 
     function exportNegaraCSV() {
       if (!DATA) return;
-      const headers = ["No", "Negara Asal", "Jumlah Mahasiswa", "Persentase LN (%)", "Persentase Total (%)"];
-      const rows = (DATA.byNegara || []).map((r, i) => [i + 1, r.negara, r.jumlah, r.persentase, r.persentaseTotal]);
+      const headers = ["No", "Negara Asal", "Jumlah Mahasiswa", "Persentase LN (%)", "Persentase Total (%)", "Rincian Program Studi"];
+      const rows = (DATA.byNegara || []).map((r, i) => {
+        const prodiText = (r.prodiList || []).map(p => `${p.label} (${p.jumlah})`).join("; ");
+        return [i + 1, r.negara, r.jumlah, r.persentase, r.persentaseTotal, prodiText];
+      });
       SPS.exportCSV("Sebaran_Negara_Luar_Negeri_SPS_UNNES.csv", headers, rows);
+    }
+
+    function exportProdiLNCSV() {
+      if (!DATA) return;
+      const headers = ["No", "Program Studi", "Jenjang", "Jumlah Mahasiswa LN", "Persentase LN (%)", "Rincian Asal Negara"];
+      const rows = (DATA.byProdiLuarNegeri || []).map((r, i) => {
+        const negaraText = (r.negaraList || []).map(n => `${n.negara} (${n.jumlah})`).join("; ");
+        return [i + 1, r.prodi, r.jenjang, r.jumlah, r.persentase, negaraText];
+      });
+      SPS.exportCSV("Prodi_Mahasiswa_Luar_Negeri_SPS_UNNES.csv", headers, rows);
     }
   </script>
 </body>
