@@ -79,14 +79,8 @@
       </div>
     </header>
 
-    <!-- IFRAME KONTEN MODUL -->
-    <main class="flex-1 relative bg-slate-50 overflow-hidden">
-      <iframe
-        id="contentFrame"
-        title="Konten Modul SPS UNNES"
-        class="w-full h-full border-0 bg-slate-50"
-      ></iframe>
-    </main>
+    <!-- CONTAINER IFRAME KONTEN MODUL (KEEP-ALIVE) -->
+    <main id="frameContainer" class="flex-1 relative bg-slate-50 overflow-hidden"></main>
   </div>
 
   <!-- MODAL LOGIN ADMIN -->
@@ -115,12 +109,108 @@
 
   <script>
     let activeMenuId = null;
+    const FRAME_MAP = {};
+    const SPS_CACHE_PREFIX = "sps_swr_v1_";
+    const SPS_CACHE_TTL_MS = 30 * 60 * 1000; // 30 menit
+    const PREFETCH_MODULES = ["provinsi", "lulusan", "provinsi_prodi", "animo"];
 
     document.addEventListener("DOMContentLoaded", () => {
       syncAdminUI();
       loadRouteFromHash();
       window.addEventListener("hashchange", loadRouteFromHash);
+      schedulePrefetch();
     });
+
+    function getModulesForMenu(item) {
+      if (!item) return [];
+      const key = (String(item.id || "") + " " + String(item.file || "")).toLowerCase();
+      if (key.includes("persentase") || key.includes("provinsi")) {
+        return ["provinsi", "provinsi_prodi", "provinsi_kota"];
+      }
+      if (key.includes("lulusan")) return ["lulusan"];
+      if (key.includes("animo")) return ["animo"];
+      if (key.includes("ringkasan")) return ["ringkasan"];
+      return [];
+    }
+
+    function clearLocalCacheForMenu(item) {
+      try {
+        getModulesForMenu(item).forEach((m) => {
+          localStorage.removeItem(SPS_CACHE_PREFIX + m);
+        });
+      } catch (_) {}
+    }
+
+    function clearAllLocalCache() {
+      try {
+        const toRemove = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith(SPS_CACHE_PREFIX)) toRemove.push(k);
+        }
+        toRemove.forEach((k) => localStorage.removeItem(k));
+      } catch (_) {}
+    }
+
+    function destroyFramesByFilter(predicate) {
+      Object.keys(FRAME_MAP).forEach((id) => {
+        if (predicate(id)) {
+          FRAME_MAP[id].remove();
+          delete FRAME_MAP[id];
+        }
+      });
+    }
+
+    function destroyAdminFrames() {
+      const adminIds = new Set(
+        (SPS_CONFIG.MENUS || []).filter((m) => m.adminOnly).map((m) => m.id)
+      );
+      destroyFramesByFilter((id) => adminIds.has(id));
+    }
+
+    function appendCacheBuster(url) {
+      const hashIdx = url.indexOf("#");
+      const base = hashIdx >= 0 ? url.slice(0, hashIdx) : url;
+      const hash = hashIdx >= 0 ? url.slice(hashIdx) : "";
+      const sep = base.includes("?") ? "&" : "?";
+      return `${base}${sep}_r=${Date.now()}${hash}`;
+    }
+
+    function schedulePrefetch() {
+      if (!window.SPS || typeof SPS.fetchModul !== "function") return;
+      const run = async () => {
+        const activeItem = (SPS_CONFIG.MENUS || []).find((m) => m.id === activeMenuId);
+        const skipSet = new Set(getModulesForMenu(activeItem));
+
+        for (const modul of PREFETCH_MODULES) {
+          if (skipSet.has(modul)) continue;
+          try {
+            const key = SPS_CACHE_PREFIX + modul;
+            const raw = localStorage.getItem(key);
+            if (raw) {
+              const cached = JSON.parse(raw);
+              if (cached && cached.res && cached.res.data && Date.now() - (cached.savedAt || 0) < SPS_CACHE_TTL_MS) {
+                continue;
+              }
+            }
+            const res = await SPS.fetchModul(modul);
+            if (res && res.data) {
+              localStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), res }));
+            }
+          } catch (_) {
+            // Abaikan error prefetch di latar belakang agar tidak mengganggu tampilan
+          }
+        }
+      };
+
+      setTimeout(() => {
+        if ("requestIdleCallback" in window) {
+          requestIdleCallback(() => run(), { timeout: 3000 });
+        } else {
+          run();
+        }
+      }, 2500);
+    }
 
     function toggleSidebar(open) {
       const sb = document.getElementById("sidebar");
@@ -189,7 +279,7 @@
       }
     }
 
-    function loadMenu(menuId) {
+    function loadMenu(menuId, forceReload = false) {
       const item = SPS_CONFIG.MENUS.find((m) => m.id === menuId) || SPS_CONFIG.MENUS[0];
       if (!item) return;
 
@@ -198,13 +288,50 @@
       document.getElementById("pageSubtitle").textContent = item.subtitle || "";
       document.title = `${item.label} — SPS UNNES`;
 
-      const frame = document.getElementById("contentFrame");
-      frame.src = item.file;
+      const container = document.getElementById("frameContainer");
+
+      // Sembunyikan iframe menu lain tanpa menghancurkan DOM (keep-alive)
+      Object.keys(FRAME_MAP).forEach((id) => {
+        if (id !== item.id) {
+          FRAME_MAP[id].classList.add("hidden");
+        }
+      });
+
+      let frame = FRAME_MAP[item.id];
+      if (!frame) {
+        frame = document.createElement("iframe");
+        frame.title = `${item.label} — SPS UNNES`;
+        frame.dataset.menuId = item.id;
+        frame.dataset.loaded = "0";
+        frame.className = "w-full h-full border-0 bg-slate-50";
+        frame.addEventListener("load", () => {
+          frame.dataset.loaded = "1";
+        });
+        container.appendChild(frame);
+        FRAME_MAP[item.id] = frame;
+        if (forceReload) {
+          clearLocalCacheForMenu(item);
+          frame.src = appendCacheBuster(item.file);
+        } else {
+          frame.src = item.file;
+        }
+      } else {
+        frame.classList.remove("hidden");
+        if (forceReload) {
+          clearLocalCacheForMenu(item);
+          frame.dataset.loaded = "0";
+          frame.src = appendCacheBuster(item.file);
+        } else if (frame.dataset.loaded === "1" && frame.contentWindow) {
+          // Beri tahu iframe agar peta Leaflet / elemen dinamis menyesuaikan ulang ukuran
+          frame.contentWindow.postMessage({ type: "sps:activated", menuId: item.id }, "*");
+        }
+      }
+
       renderSidebar();
     }
 
     function reloadActiveFrame() {
-      if (activeMenuId) loadMenu(activeMenuId);
+      if (activeMenuId) loadMenu(activeMenuId, true);
     }
 
     function syncAdminUI() {
@@ -266,6 +393,7 @@
         try { await SPS.postAPI({ action: "logout", token }); } catch (_) {}
       }
       SPS.clearToken();
+      destroyAdminFrames();
       syncAdminUI();
       const cur = SPS_CONFIG.MENUS.find((m) => m.id === activeMenuId);
       if (cur && cur.adminOnly) {
@@ -275,6 +403,7 @@
 
     function handleAdminUnauthorized() {
       SPS.clearToken();
+      destroyAdminFrames();
       syncAdminUI();
       alert("Sesi admin sudah berakhir. Silakan login kembali.");
       selectMenu(SPS_CONFIG.MENUS[0].id);
@@ -287,6 +416,8 @@
       try {
         const res = await SPS.postAPI({ action: "clearCache", token });
         if (res.status === "unauthorized") return handleAdminUnauthorized();
+        clearAllLocalCache();
+        destroyFramesByFilter((id) => id !== activeMenuId);
         alert(res.message || "Cache dibersihkan.");
         reloadActiveFrame();
       } catch (err) {
