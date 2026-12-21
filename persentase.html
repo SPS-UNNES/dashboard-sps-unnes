@@ -35,7 +35,7 @@
         <p id="lastUpdated" class="text-xs text-slate-500 mt-0.5">Memuat pembaruan data...</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <a href="#sectionLuarNegeri" class="bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-xs sm:text-sm font-medium px-3 py-1.5 rounded-lg transition">
+        <a href="#sectionLuarNegeri" onclick="document.getElementById('sectionLuarNegeri')?.scrollIntoView({behavior:'smooth'}); return false;" class="bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-xs sm:text-sm font-medium px-3 py-1.5 rounded-lg transition">
           Mahasiswa Luar Negeri
         </a>
         <button onclick="exportProvinsiCSV()" class="bg-blue-900 hover:bg-blue-800 text-white text-xs sm:text-sm font-medium px-3.5 py-1.5 rounded-lg transition">
@@ -63,7 +63,7 @@
     <div id="errorBox" class="hidden bg-rose-50 border border-rose-200 text-rose-800 rounded-xl p-6">
       <h2 class="font-bold text-base mb-1">Gagal Memuat Data Sebaran</h2>
       <p id="errorMessage" class="text-sm"></p>
-      <button onclick="loadData()" class="mt-3 text-xs bg-rose-700 text-white px-4 py-2 rounded-lg hover:bg-rose-600">
+      <button onclick="loadData(true)" class="mt-3 text-xs bg-rose-700 text-white px-4 py-2 rounded-lg hover:bg-rose-600">
         Coba Lagi
       </button>
     </div>
@@ -443,6 +443,90 @@
   </div>
 
   <script>
+    // ------------------------------------------------------------------------
+    // OPTIMASI KECEPATAN: Matikan animasi Chart.js & pasang cache SWR localStorage
+    // ------------------------------------------------------------------------
+    if (window.Chart) {
+      Chart.defaults.animation = false;
+      if (Chart.defaults.transitions && Chart.defaults.transitions.active && Chart.defaults.transitions.active.animation) {
+        Chart.defaults.transitions.active.animation.duration = 0;
+      }
+    }
+
+    const SPS_CACHE_PREFIX = "sps_swr_v1_";
+    const SPS_CACHE_TTL_MS = 30 * 60 * 1000; // 30 menit
+
+    function hasCachedModul(modul) {
+      try {
+        const raw = localStorage.getItem(SPS_CACHE_PREFIX + modul);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        return Boolean(parsed && parsed.res && parsed.res.data);
+      } catch (_) {
+        return false;
+      }
+    }
+
+    (function installSwrCache() {
+      if (!window.SPS || typeof SPS.fetchModul !== "function" || SPS._swrPatched) return;
+      const origFetch = SPS.fetchModul.bind(SPS);
+      const inFlight = new Map();
+
+      function saveCache(key, res) {
+        if (!res || !res.data) return;
+        try {
+          localStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), res }));
+        } catch (_) {}
+      }
+
+      function fetchAndStore(modul, key) {
+        if (inFlight.has(modul)) return inFlight.get(modul);
+        const p = origFetch(modul)
+          .then((res) => {
+            saveCache(key, res);
+            return res;
+          })
+          .finally(() => {
+            inFlight.delete(modul);
+          });
+        inFlight.set(modul, p);
+        return p;
+      }
+
+      SPS.fetchModul = async function (modul, opts) {
+        const force = Boolean(opts && opts.force);
+        const key = SPS_CACHE_PREFIX + modul;
+        if (!force) {
+          try {
+            const raw = localStorage.getItem(key);
+            if (raw) {
+              const cached = JSON.parse(raw);
+              if (cached && cached.res && cached.res.data) {
+                if (Date.now() - (cached.savedAt || 0) >= SPS_CACHE_TTL_MS) {
+                  // Stale-While-Revalidate: tampilkan data lama instan, perbarui diam-diam di latar
+                  fetchAndStore(modul, key).catch(() => {});
+                }
+                return cached.res;
+              }
+            }
+          } catch (_) {}
+        }
+        return fetchAndStore(modul, key);
+      };
+      SPS._swrPatched = true;
+    })();
+
+    // Saat iframe diaktifkan kembali dari mode keep-alive, perbarui ukuran peta Leaflet
+    window.addEventListener("message", (event) => {
+      if (event.source !== window.parent) return;
+      if (event.data && event.data.type === "sps:activated") {
+        requestAnimationFrame(() => {
+          if (indoMap) indoMap.invalidateSize();
+          if (worldMap) worldMap.invalidateSize();
+        });
+      }
+    });
+
     let DATA = null;
     let loadSeq = 0;
 
@@ -1213,7 +1297,7 @@
       return (Number(n) || 0).toFixed(2) + "%";
     }
 
-    document.addEventListener("DOMContentLoaded", loadData);
+    document.addEventListener("DOMContentLoaded", () => loadData(false));
 
     function makeChart(id, config) {
       if (CHARTS[id]) CHARTS[id].destroy();
@@ -1221,11 +1305,14 @@
       CHARTS[id] = new Chart(ctx, config);
     }
 
-    async function loadData() {
+    async function loadData(force = false) {
       const mySeq = ++loadSeq;
-      document.getElementById("loadingBox").classList.remove("hidden");
+      const showSpinner = force || !hasCachedModul("provinsi");
+      if (showSpinner) {
+        document.getElementById("loadingBox").classList.remove("hidden");
+        document.getElementById("contentBox").classList.add("hidden");
+      }
       document.getElementById("errorBox").classList.add("hidden");
-      document.getElementById("contentBox").classList.add("hidden");
 
       KOTA_YEAR_DATA = null;
       kotaYearPromise = null;
@@ -1237,8 +1324,12 @@
       prodiDNError = "";
       expandedProdiDNKeys.clear();
 
+      // Mulai ambil modul provinsi_prodi secara paralel agar tidak menunggu berurutan
+      const prodiPromise = SPS.fetchModul("provinsi_prodi", { force });
+      prodiPromise.catch(() => {});
+
       try {
-        const res = await SPS.fetchModul("provinsi");
+        const res = await SPS.fetchModul("provinsi", { force });
         if (mySeq !== loadSeq) return;
 
         DATA = res.data;
@@ -1260,8 +1351,8 @@
           }
         }, 200);
 
-        // Muat modul rincian Prodi x Provinsi Dalam Negeri di latar belakang
-        loadProdiDNData(mySeq);
+        // Gunakan promise provinsi_prodi yang sudah berjalan paralel
+        loadProdiDNData(mySeq, prodiPromise);
       } catch (err) {
         if (mySeq !== loadSeq) return;
         document.getElementById("loadingBox").classList.add("hidden");
@@ -1270,13 +1361,13 @@
       }
     }
 
-    async function loadProdiDNData(seqToken) {
+    async function loadProdiDNData(seqToken, prefetchedPromise) {
       prodiDNStatus = "loading";
       prodiDNError = "";
       renderProdiDNSection();
 
       try {
-        const res = await SPS.fetchModul("provinsi_prodi");
+        const res = await (prefetchedPromise || SPS.fetchModul("provinsi_prodi"));
         if (seqToken !== loadSeq) return;
 
         PRODI_DN_YEAR_DATA = res.data;
