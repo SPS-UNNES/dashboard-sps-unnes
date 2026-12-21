@@ -110,7 +110,7 @@
         <span class="text-[11px] text-slate-400">Bagian 1 &amp; 2 tetap bisa diatur terpisah di bawah</span>
       </div>
 
-      <!-- PERINGATAN JIKA BACKEND BELUM v3.3 -->
+      <!-- PERINGATAN JIKA BACKEND BELUM v3.4 -->
       <div id="v33Warning" class="hidden bg-amber-50 border border-amber-200 text-amber-800 rounded-xl px-4 py-3 text-xs">
         Filter Tahun Angkatan belum aktif karena backend API belum diperbarui ke <b>Code.gs v3.4</b>. Silakan deploy versi terbaru lalu muat ulang halaman ini.
       </div>
@@ -468,6 +468,31 @@
     let worldMap = null;
     let worldLayer = null;
     let worldBounds = null;
+
+    // Plugin ringan Chart.js untuk menampilkan label angka di ujung batang horizontal
+    const barValueLabelPlugin = {
+      id: "barValueLabel",
+      afterDatasetsDraw(chart) {
+        const meta = chart.getDatasetMeta(0);
+        const dataset = chart.data.datasets[0];
+        if (!meta || !dataset || meta.hidden || !Array.isArray(meta.data)) return;
+
+        const { ctx } = chart;
+        ctx.save();
+        ctx.font = "600 11px Inter, system-ui, -apple-system, sans-serif";
+        ctx.fillStyle = "#334155";
+        ctx.textBaseline = "middle";
+        ctx.textAlign = "left";
+
+        meta.data.forEach((bar, index) => {
+          const val = dataset.data[index];
+          if (val === null || val === undefined || val <= 0) return;
+          ctx.fillText(SPS.fmtNum(val), bar.x + 6, bar.y);
+        });
+
+        ctx.restore();
+      }
+    };
 
     // ------------------------------------------------------------------------
     // KAMUS KOORDINAT: 34 PROVINSI INDONESIA
@@ -1184,6 +1209,10 @@
       return Math.round((Number(n) || 0) * 100) / 100;
     }
 
+    function fmtPct(n) {
+      return (Number(n) || 0).toFixed(2) + "%";
+    }
+
     document.addEventListener("DOMContentLoaded", loadData);
 
     function makeChart(id, config) {
@@ -1288,7 +1317,7 @@
 
       document.getElementById("v33Warning").classList.add("hidden");
       document.getElementById("globalYearBar").classList.remove("hidden");
-      TAHUN_LIST = [...fi.tahunList].sort(); // ascending
+      TAHUN_LIST = [...fi.tahunList].sort();
       const descYears = [...TAHUN_LIST].reverse();
 
       const opts = `<option value="ALL">Semua</option>` +
@@ -1485,9 +1514,9 @@
         ? Object.keys(tuplesByTahun || {})
         : DN_FILTERED.range.years;
 
-      const provProdiMap = {}; // provIdx -> { prodiIdx -> cnt }
-      const prodiProvMap = {}; // prodiIdx -> { provIdx -> cnt }
-      const provTotalMap = {}; // provIdx -> cnt
+      const provProdiMap = {};
+      const prodiProvMap = {};
+      const provTotalMap = {};
 
       yearKeys.forEach(y => {
         const flat = (tuplesByTahun && tuplesByTahun[y]) || [];
@@ -1742,8 +1771,11 @@
           indexAxis: "y",
           responsive: true,
           maintainAspectRatio: false,
-          plugins: { legend: { display: false } }
-        }
+          layout: { padding: { right: 56 } },
+          plugins: { legend: { display: false } },
+          scales: { x: { beginAtZero: true, grace: "6%", ticks: { precision: 0 } } }
+        },
+        plugins: [barValueLabelPlugin]
       });
     }
 
@@ -1762,13 +1794,13 @@
       document.getElementById("kpiTotalDN").textContent = SPS.fmtNum(totalDN);
       document.getElementById("kpiTotalProv").textContent =
         range.isAll
-          ? `${SPS.fmtNum(totalProvinsi)} Provinsi (${pctDN}% dari total)`
-          : `${SPS.fmtNum(totalProvinsi)} Provinsi (${pctDN}% dari ${SPS.fmtNum(totalAll)} mhs)`;
+          ? `${SPS.fmtNum(totalProvinsi)} Provinsi (${fmtPct(pctDN)} dari total)`
+          : `${SPS.fmtNum(totalProvinsi)} Provinsi (${fmtPct(pctDN)} dari ${SPS.fmtNum(totalAll)} mhs)`;
 
       document.getElementById("kpiTopProv").textContent = topProv.provinsi;
       document.getElementById("kpiTopProvSub").textContent =
         topProv.jumlah > 0
-          ? `${SPS.fmtNum(topProv.jumlah)} mhs (${topProv.persentase}% DN)`
+          ? `${SPS.fmtNum(topProv.jumlah)} mhs (${fmtPct(topProv.persentase)} DN)`
           : "Tidak ada data pada angkatan ini";
 
       renderIndoMap();
@@ -1788,8 +1820,8 @@
       document.getElementById("kpiTotalLN").textContent = SPS.fmtNum(totalLN);
       document.getElementById("kpiTotalNegara").textContent =
         range.isAll
-          ? `${SPS.fmtNum(totalNegara)} Negara • ${SPS.fmtNum(totalProdiLN)} Prodi (${pctLN}%)`
-          : `${SPS.fmtNum(totalNegara)} Negara • ${SPS.fmtNum(totalProdiLN)} Prodi (${pctLN}% dari ${SPS.fmtNum(totalAll)})`;
+          ? `${SPS.fmtNum(totalNegara)} Negara • ${SPS.fmtNum(totalProdiLN)} Prodi (${fmtPct(pctLN)})`
+          : `${SPS.fmtNum(totalNegara)} Negara • ${SPS.fmtNum(totalProdiLN)} Prodi (${fmtPct(pctLN)} dari ${SPS.fmtNum(totalAll)})`;
       document.getElementById("badgeLNCount").textContent =
         `${SPS.fmtNum(totalLN)} mahasiswa • ${SPS.fmtNum(totalNegara)} negara • ${SPS.fmtNum(totalProdiLN)} prodi`;
 
@@ -1894,8 +1926,8 @@
                 <strong style="font-size:13px">${SPS.escapeHtml(p.provinsi)}</strong><br/>
                 <span style="font-size:11px;color:#64748b">${SPS.escapeHtml(range.label)}</span><br/>
                 Jumlah: <b>${SPS.fmtNum(p.jumlah)}</b> mahasiswa<br/>
-                Porsi Dalam Negeri: <b>${p.persentase}%</b><br/>
-                Porsi Total Angkatan: <b>${p.persentaseTotal}%</b>
+                Porsi Dalam Negeri: <b>${fmtPct(p.persentase)}</b><br/>
+                Porsi Total Angkatan: <b>${fmtPct(p.persentaseTotal)}</b>
                 ${prodiHtml ? `
                   <div style="margin-top:6px;padding-top:6px;border-top:1px solid #e2e8f0;">
                     <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#0369a1;margin-bottom:2px;">Program Studi (${provProdiList.length})</div>
@@ -1992,13 +2024,13 @@
                 <strong>${SPS.escapeHtml(c.label)}</strong><br/>
                 <span style="font-size:11px;color:#64748b">${SPS.escapeHtml(range.label)}</span><br/>
                 Provinsi utama: ${SPS.escapeHtml(topProv)}<br/>
-                Jumlah: <b>${SPS.fmtNum(c.jumlah)}</b> mahasiswa (${pctDN}% DN)
+                Jumlah: <b>${SPS.fmtNum(c.jumlah)}</b> mahasiswa (${fmtPct(pctDN)} DN)
               </div>
             `)
             .addTo(indoLayer);
         });
 
-        const pctCovered = totalDN > 0 ? ((totalMatchedMhs / totalDN) * 100).toFixed(1) : "0";
+        const pctCovered = totalDN > 0 ? ((totalMatchedMhs / totalDN) * 100).toFixed(1) : "0.0";
         document.getElementById("indoMapInfo").textContent =
           `Mode Titik Kab/Kota (${range.label}) — ${cities.length} titik kota terpetakan (${SPS.fmtNum(totalMatchedMhs)} mhs)`;
         document.getElementById("indoMapFootnote").textContent =
@@ -2041,8 +2073,8 @@
               <strong style="font-size:13px">${SPS.escapeHtml(n.negara)}</strong><br/>
               <span style="font-size:11px;color:#64748b">${SPS.escapeHtml(range.label)}</span><br/>
               Jumlah: <b>${SPS.fmtNum(n.jumlah)}</b> mahasiswa<br/>
-              Porsi Luar Negeri: <b>${n.persentase}%</b><br/>
-              Porsi Total Angkatan: <b>${n.persentaseTotal}%</b>
+              Porsi Luar Negeri: <b>${fmtPct(n.persentase)}</b><br/>
+              Porsi Total Angkatan: <b>${fmtPct(n.persentaseTotal)}</b>
               ${prodiHtml ? `
                 <div style="margin-top:6px;padding-top:6px;border-top:1px solid #e2e8f0;">
                   <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#0f766e;margin-bottom:2px;">Program Studi</div>
@@ -2098,9 +2130,11 @@
           indexAxis: "y",
           responsive: true,
           maintainAspectRatio: false,
+          layout: { padding: { right: 56 } },
           plugins: { legend: { display: false } },
-          scales: { x: { beginAtZero: true, ticks: { precision: 0 } } }
-        }
+          scales: { x: { beginAtZero: true, grace: "6%", ticks: { precision: 0 } } }
+        },
+        plugins: [barValueLabelPlugin]
       });
     }
 
@@ -2131,7 +2165,7 @@
           const rem = Math.max(0, displaySource.length - topItems.length);
           prodiSummary = topItems
             .map(p => `${SPS.escapeHtml(p.label)} (${SPS.fmtNum(p.jumlah)})`)
-            .join(", ") + (rem > 0 ? ` <span class="text-slate-400">+${rem} prodi lain</span>` : "");
+            .join(", ") + (rem > 0 ? ` <span class="text-slate-400 whitespace-nowrap">+${rem} prodi lain</span>` : "");
         }
 
         return `
@@ -2142,8 +2176,8 @@
               ${prodiSummary ? `<div class="text-[11px] text-slate-500 mt-0.5 leading-snug">${prodiSummary}</div>` : ""}
             </td>
             <td class="px-3 py-2 text-right">${SPS.fmtNum(r.jumlah)}</td>
-            <td class="px-3 py-2 text-right font-semibold text-sky-700">${r.persentase}%</td>
-            <td class="px-3 py-2 text-right text-slate-500">${r.persentaseTotal}%</td>
+            <td class="px-3 py-2 text-right font-semibold text-sky-700">${fmtPct(r.persentase)}</td>
+            <td class="px-3 py-2 text-right text-slate-500">${fmtPct(r.persentaseTotal)}</td>
           </tr>
         `;
       }).join("") || `<tr><td colspan="5" class="px-3 py-6 text-center text-slate-400">Provinsi atau prodi tidak ditemukan pada periode yang dipilih.</td></tr>`;
@@ -2291,6 +2325,7 @@
           indexAxis: "y",
           responsive: true,
           maintainAspectRatio: false,
+          layout: { padding: { right: 56 } },
           plugins: {
             legend: { display: false },
             tooltip: {
@@ -2298,15 +2333,16 @@
                 afterLabel: (ctx) => {
                   const r = rows[ctx.dataIndex];
                   if (!r) return "";
-                  return [`${pctHeader}: ${r.persentase}%`, `Asal provinsi: ${r.provList.length}`];
+                  return [`${pctHeader}: ${fmtPct(r.persentase)}`, `Asal provinsi: ${r.provList.length}`];
                 }
               }
             }
           },
           scales: {
-            x: { beginAtZero: true, ticks: { precision: 0 } }
+            x: { beginAtZero: true, grace: "6%", ticks: { precision: 0 } }
           }
-        }
+        },
+        plugins: [barValueLabelPlugin]
       });
 
       document.getElementById("tbodyProdiDN").innerHTML = rows.map((r, i) => {
@@ -2327,7 +2363,7 @@
         `).join(" ");
 
         const toggleBtn = r.provList.length > 5
-          ? `<button onclick="toggleExpandProdiDN(${i})" class="inline-flex items-center bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-[11px] font-medium px-2 py-0.5 rounded-full transition">
+          ? `<button onclick="toggleExpandProdiDN(${i})" class="inline-flex items-center whitespace-nowrap bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-[11px] font-medium px-2 py-0.5 rounded-full transition">
                ${isExpanded ? "Ringkas" : `+${hiddenCount} provinsi lainnya`}
              </button>`
           : "";
@@ -2342,7 +2378,7 @@
               </span>
             </td>
             <td class="px-3 py-2.5 text-right font-semibold text-slate-800">${SPS.fmtNum(r.jumlah)}</td>
-            <td class="px-3 py-2.5 text-right font-semibold text-sky-700">${r.persentase}%</td>
+            <td class="px-3 py-2.5 text-right font-semibold text-sky-700">${fmtPct(r.persentase)}</td>
             <td class="px-3 py-2.5 text-center text-slate-600 font-medium">${SPS.fmtNum(r.provList.length)}</td>
             <td class="px-3 py-2.5">
               <div class="flex flex-wrap gap-1">${provBadges} ${toggleBtn}</div>
@@ -2372,9 +2408,11 @@
           indexAxis: "y",
           responsive: true,
           maintainAspectRatio: false,
+          layout: { padding: { right: 44 } },
           plugins: { legend: { display: false } },
-          scales: { x: { beginAtZero: true, ticks: { precision: 0 } } }
-        }
+          scales: { x: { beginAtZero: true, grace: "6%", ticks: { precision: 0 } } }
+        },
+        plugins: [barValueLabelPlugin]
       });
     }
 
@@ -2403,8 +2441,8 @@
               ${prodiSummary ? `<div class="text-[11px] text-slate-500 mt-0.5 leading-snug">${prodiSummary}</div>` : ""}
             </td>
             <td class="px-3 py-2 text-right">${SPS.fmtNum(r.jumlah)}</td>
-            <td class="px-3 py-2 text-right font-semibold text-teal-700">${r.persentase}%</td>
-            <td class="px-3 py-2 text-right text-slate-500">${r.persentaseTotal}%</td>
+            <td class="px-3 py-2 text-right font-semibold text-teal-700">${fmtPct(r.persentase)}</td>
+            <td class="px-3 py-2 text-right text-slate-500">${fmtPct(r.persentaseTotal)}</td>
           </tr>
         `;
       }).join("") || `<tr><td colspan="5" class="px-3 py-6 text-center text-slate-400">Tidak ada mahasiswa internasional pada periode atau pencarian ini.</td></tr>`;
@@ -2461,21 +2499,23 @@
           indexAxis: "y",
           responsive: true,
           maintainAspectRatio: false,
+          layout: { padding: { right: 44 } },
           plugins: {
             legend: { display: false },
             tooltip: {
               callbacks: {
                 afterLabel: (ctx) => {
                   const r = rows[ctx.dataIndex];
-                  return r ? `Porsi LN: ${r.persentase}%` : "";
+                  return r ? `Porsi LN: ${fmtPct(r.persentase)}` : "";
                 }
               }
             }
           },
           scales: {
-            x: { beginAtZero: true, ticks: { precision: 0 } }
+            x: { beginAtZero: true, grace: "6%", ticks: { precision: 0 } }
           }
-        }
+        },
+        plugins: [barValueLabelPlugin]
       });
 
       document.getElementById("tbodyProdiLN").innerHTML = rows.map((r, i) => {
@@ -2498,7 +2538,7 @@
               </span>
             </td>
             <td class="px-3 py-2.5 text-right font-semibold text-slate-800">${SPS.fmtNum(r.jumlah)}</td>
-            <td class="px-3 py-2.5 text-right font-semibold text-teal-700">${r.persentase}%</td>
+            <td class="px-3 py-2.5 text-right font-semibold text-teal-700">${fmtPct(r.persentase)}</td>
             <td class="px-3 py-2.5">
               <div class="flex flex-wrap gap-1">${negaraBadges || "-"}</div>
             </td>
