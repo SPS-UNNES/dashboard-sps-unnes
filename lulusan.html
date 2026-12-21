@@ -214,11 +214,14 @@
         </div>
       </div>
 
-      <!-- TABEL DETAIL PER PRODI -->
+      <!-- TABEL DETAIL PER PRODI (DIBATASI 7 PRODI TERPILIH) -->
       <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 class="font-bold text-slate-800">Ringkasan Kinerja Lulusan per Program Studi</h3>
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="font-bold text-slate-800">Ringkasan Kinerja Lulusan per Program Studi</h3>
+              <span id="badgeTabelProdi" class="text-[10px] font-semibold bg-blue-50 text-blue-800 px-2 py-0.5 rounded-full whitespace-nowrap">7 Prodi Terpilih</span>
+            </div>
             <p id="lblCountProdi" class="text-xs text-slate-500 mt-0.5"></p>
           </div>
           <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
@@ -263,7 +266,7 @@
           </table>
         </div>
         <p class="px-4 py-2.5 text-[11px] text-slate-400 border-t border-slate-100">
-          Klik judul kolom untuk mengurutkan tabel. Ketika backend mengirim <b>filterIndex</b>, rerata pada baris total selalu dihitung tertimbang secara eksak termasuk saat kotak pencarian digunakan.
+          Klik judul kolom untuk mengurutkan tabel. Daftar dibatasi pada 7 program studi pilihan (3 S3 &amp; 4 S2), dengan kolom <b>% Porsi</b> dihitung terhadap total lulusan dari daftar terpilih sesuai filter jenjang &amp; tahun. Ketika backend mengirim <b>filterIndex</b>, rerata pada baris total dihitung tertimbang secara eksak termasuk saat kotak pencarian digunakan.
         </p>
       </div>
     </div>
@@ -277,6 +280,25 @@
     const CHARTS = {};
     let sortState = { key: "jumlah", dir: "desc" };
     const lamaSeriesHidden = [false, false];
+
+    // Daftar 7 program studi khusus untuk tabel "Ringkasan Kinerja Lulusan per Program Studi"
+    const ALLOWED_PRODI_TABEL = [
+      { prodi: "Manajemen Pendidikan", jenjang: "S3" },
+      { prodi: "Pendidikan Dasar", jenjang: "S3" },
+      { prodi: "Pendidikan Vokasi", jenjang: "S3" },
+      { prodi: "Pendidikan Dasar", jenjang: "S2" },
+      { prodi: "Manajemen Pendidikan", jenjang: "S2" },
+      { prodi: "Pendidikan Kejuruan", jenjang: "S2" },
+      { prodi: "Penelitian dan Evaluasi Pendidikan", jenjang: "S2" }
+    ];
+
+    function makeProdiKey(prodi, jenjang) {
+      return `${String(prodi || "").replace(/\s+/g, " ").trim().toLowerCase()}||${String(jenjang || "").trim().toUpperCase()}`;
+    }
+
+    const ALLOWED_PRODI_KEYS = new Set(
+      ALLOWED_PRODI_TABEL.map(item => makeProdiKey(item.prodi, item.jenjang))
+    );
 
     // Plugin Chart.js untuk label angka di ujung batang horizontal (mendukung banyak dataset)
     const groupedBarValueLabelPlugin = {
@@ -699,12 +721,43 @@
     }
 
     // ------------------------------------------------------------------------
-    // SORTING & FILTER PENCARIAN TABEL PRODI
+    // FILTER 7 PRODI KHUSUS TABEL + SORTING + PENCARIAN
     // ------------------------------------------------------------------------
+    function getTableBaseRows() {
+      if (!ACTIVE) return [];
+      const jenjang = ACTIVE.jenjang;
+      const byKey = new Map();
+
+      ACTIVE.perProdi.forEach(p => {
+        const k = makeProdiKey(p.prodi, p.jenjang);
+        if (ALLOWED_PRODI_KEYS.has(k)) {
+          byKey.set(k, p);
+        }
+      });
+
+      const targetList = ALLOWED_PRODI_TABEL.filter(item => jenjang === "ALL" || item.jenjang === jenjang);
+
+      return targetList.map(item => {
+        const k = makeProdiKey(item.prodi, item.jenjang);
+        if (byKey.has(k)) return byKey.get(k);
+        return {
+          prodi: item.prodi,
+          jenjang: item.jenjang,
+          jumlah: 0,
+          rerataLamaStudiSmt: 0,
+          rerataLamaTaSmt: 0,
+          rerataIpk: 0,
+          minIpk: 0,
+          maxIpk: 0,
+          _acc: createAcc()
+        };
+      });
+    }
+
     function getDisplayProdiRows() {
       if (!ACTIVE) return [];
       const q = document.getElementById("searchProdi").value.trim().toLowerCase();
-      const filtered = ACTIVE.perProdi.filter(p => {
+      const filtered = getTableBaseRows().filter(p => {
         if (!q) return true;
         return String(p.prodi || "").toLowerCase().includes(q) ||
                String(p.jenjang || "").toLowerCase().includes(q);
@@ -996,21 +1049,26 @@
       updateSortIndicators();
 
       const q = document.getElementById("searchProdi").value.trim();
-      const kpi = ACTIVE.kpi;
+      const baseRows = getTableBaseRows();
       const rows = getDisplayProdiRows();
-      const baseSum = ACTIVE.perProdi.reduce((s, p) => s + (Number(p.jumlah) || 0), 0);
-      const denom = kpi.jumlah > 0 ? kpi.jumlah : baseSum;
+      const denom = baseRows.reduce((s, p) => s + (Number(p.jumlah) || 0), 0);
 
-      document.getElementById("lblCountProdi").textContent =
-        `Menampilkan ${rows.length} program studi (${ACTIVE.range.label})`;
+      document.getElementById("badgeTabelProdi").textContent =
+        `${baseRows.length} Prodi Terpilih${ACTIVE.jenjang === "ALL" ? "" : " (" + ACTIVE.jenjang + ")"}`;
+
+      document.getElementById("lblCountProdi").textContent = q
+        ? `Menampilkan ${rows.length} dari ${baseRows.length} program studi terpilih (${ACTIVE.range.label})`
+        : `Menampilkan ${rows.length} program studi terpilih (${ACTIVE.range.label})`;
 
       document.getElementById("tbodyLulusan").innerHTML = rows.map((p, i) => {
+        const hasData = Number(p.jumlah) > 0;
         const hasIpk = Number(p.rerataIpk || 0) > 0;
         const hasMinMax = hasIpk && (Number(p.minIpk) > 0 || Number(p.maxIpk) > 0);
+        const rowClass = hasData ? "hover:bg-slate-50" : "bg-slate-50/40 text-slate-400 hover:bg-slate-50";
         return `
-          <tr class="hover:bg-slate-50">
+          <tr class="${rowClass}">
             <td class="px-4 py-2.5 text-slate-400">${i + 1}</td>
-            <td class="px-4 py-2.5 font-medium text-slate-800">${SPS.escapeHtml(p.prodi)}</td>
+            <td class="px-4 py-2.5 font-medium ${hasData ? "text-slate-800" : "text-slate-500"}">${SPS.escapeHtml(p.prodi)}</td>
             <td class="px-4 py-2.5">
               <span class="px-2 py-0.5 text-xs rounded-full ${p.jenjang === "S3" ? "bg-amber-100 text-amber-800" : "bg-blue-100 text-blue-800"}">
                 ${SPS.escapeHtml(p.jenjang)}
@@ -1049,16 +1107,11 @@
         footMinMax = fin.minIpk > 0 ? `${SPS.fmtIpk(fin.minIpk)} / ${SPS.fmtIpk(fin.maxIpk)}` : "-";
       } else {
         footJumlah = rows.reduce((s, p) => s + (Number(p.jumlah) || 0), 0);
-        if (isFullSet) {
-          footStudi = fmtSmt(kpi.rerataLamaStudiSmt);
-          footTa = fmtSmt(kpi.rerataLamaTaSmt);
-          footIpk = SPS.fmtIpk(kpi.rerataIpk);
-        }
       }
 
       document.getElementById("tfootLulusan").innerHTML = `
         <tr>
-          <td colspan="3" class="px-4 py-3">${isFullSet ? "TOTAL / RERATA" : "TOTAL / RERATA PENCARIAN"}</td>
+          <td colspan="3" class="px-4 py-3">${isFullSet ? "TOTAL / RERATA (PRODI TERPILIH)" : "TOTAL / RERATA PENCARIAN"}</td>
           <td class="px-4 py-3 text-right">${SPS.fmtNum(footJumlah)}</td>
           <td class="px-4 py-3 text-right">${fmtPct(footJumlah, denom)}</td>
           <td class="px-4 py-3 text-right">${footStudi}</td>
@@ -1073,9 +1126,8 @@
       if (!ACTIVE) return;
       const jenjang = ACTIVE.jenjang;
       const q = document.getElementById("searchProdi").value.trim();
-      const kpi = ACTIVE.kpi;
-      const baseSum = ACTIVE.perProdi.reduce((s, p) => s + (Number(p.jumlah) || 0), 0);
-      const denom = kpi.jumlah > 0 ? kpi.jumlah : baseSum;
+      const baseRows = getTableBaseRows();
+      const denom = baseRows.reduce((s, p) => s + (Number(p.jumlah) || 0), 0);
 
       const rows = getDisplayProdiRows().map((p, i) => [
         i + 1,
@@ -1095,7 +1147,7 @@
         "No", "Rentang Tahun", "Program Studi", "Jenjang", "Jml Lulusan", "Porsi (%)",
         "Rerata Lama Studi (Smt)", "Rerata Lama TA (Smt)", "Rerata IPK", "Min IPK", "Max IPK"
       ];
-      const suffix = `${ACTIVE.range.fileTag}_${jenjang}${q ? "_Filter" : ""}`;
+      const suffix = `${baseRows.length}Prodi_${ACTIVE.range.fileTag}_${jenjang}${q ? "_Filter" : ""}`;
       SPS.exportCSV(`Kinerja_Lulusan_SPS_UNNES_${suffix}.csv`, headers, rows);
     }
   </script>
