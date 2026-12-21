@@ -9,6 +9,8 @@
   <script src="config.js?v=20261221"></script>
   <style>
     body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .sortable-th { cursor: pointer; user-select: none; }
+    .sortable-th:hover { background-color: #e2e8f0; }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 p-4 sm:p-6">
@@ -21,7 +23,7 @@
         <p id="lastUpdated" class="text-xs text-slate-500 mt-0.5">Memuat pembaruan data...</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <select id="filterJenjang" onchange="renderAll()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm bg-white">
+        <select id="filterJenjang" onchange="renderAll()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-900">
           <option value="ALL">Semua Jenjang (S2 &amp; S3)</option>
           <option value="S2">Hanya S2</option>
           <option value="S3">Hanya S3</option>
@@ -52,7 +54,7 @@
       <!-- 4 KARTU KPI -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <p class="text-xs font-semibold uppercase text-slate-400">Total Lulusan (<span class="lblJenjang">Semua</span>)</p>
+          <p class="text-xs font-semibold uppercase text-slate-400">Total Lulusan (<span class="lblJenjang">S2 &amp; S3</span>)</p>
           <p id="kpiTotal" class="text-2xl font-bold text-blue-950 mt-1">-</p>
           <p id="kpiProdiCount" class="text-xs text-slate-500 mt-1">-</p>
         </div>
@@ -75,39 +77,73 @@
 
       <!-- GRAFIK BARIS 1 -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <h3 class="font-bold text-slate-800 mb-1">Rerata Lama Studi vs Lama TA (Semester)</h3>
-          <p class="text-xs text-slate-400 mb-3">15 program studi dengan jumlah lulusan terbanyak</p>
-          <div class="h-80"><canvas id="chartLamaProdi"></canvas></div>
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
+            <div>
+              <h3 class="font-bold text-slate-800">Rerata Lama Studi vs Lama TA (Semester)</h3>
+              <p id="chartLamaSubtitle" class="text-xs text-slate-400 mt-0.5">15 program studi dengan jumlah lulusan terbanyak</p>
+            </div>
+            <select id="chartLamaMode" onchange="renderLamaProdiChart()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-900">
+              <option value="top15_jumlah">Top 15 Terbanyak</option>
+              <option value="top15_studi">15 Studi Terlama</option>
+              <option value="top15_ta">15 TA Terlama</option>
+              <option value="all">Semua Prodi</option>
+            </select>
+          </div>
+          <div class="max-h-[420px] overflow-y-auto pr-1">
+            <div id="chartLamaWrap" style="height: 360px;">
+              <canvas id="chartLamaProdi"></canvas>
+            </div>
+          </div>
         </div>
-        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <h3 class="font-bold text-slate-800 mb-1">Jumlah Lulusan per Tahun</h3>
-          <p class="text-xs text-slate-400 mb-3">Total keseluruhan jenjang S2 &amp; S3</p>
-          <div class="h-80"><canvas id="chartLulusanTahun"></canvas></div>
+
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
+            <div>
+              <h3 class="font-bold text-slate-800">Jumlah Lulusan per Tahun</h3>
+              <p class="text-xs text-slate-400 mt-0.5">Total keseluruhan jenjang per tahun kelulusan</p>
+            </div>
+            <span class="text-[10px] font-semibold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full whitespace-nowrap">Gabungan S2 &amp; S3</span>
+          </div>
+          <div class="h-80 lg:h-[380px]"><canvas id="chartLulusanTahun"></canvas></div>
         </div>
       </div>
 
       <!-- GRAFIK BARIS 2 -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <h3 class="font-bold text-slate-800 mb-1">Tren Rerata Lama Studi &amp; Lama TA per Tahun</h3>
-          <p class="text-xs text-slate-400 mb-3">Perbandingan rata-rata semester tiap tahun kelulusan</p>
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
+            <div>
+              <h3 class="font-bold text-slate-800">Tren Rerata Lama Studi &amp; Lama TA per Tahun</h3>
+              <p class="text-xs text-slate-400 mt-0.5">Perbandingan rata-rata semester tiap tahun kelulusan</p>
+            </div>
+            <span class="text-[10px] font-semibold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full whitespace-nowrap">Gabungan S2 &amp; S3</span>
+          </div>
           <div class="h-64"><canvas id="chartTrenStudi"></canvas></div>
         </div>
+
         <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <h3 class="font-bold text-slate-800 mb-3">Ringkasan Kinerja per Jenjang</h3>
-          <div class="overflow-x-auto">
-            <table class="w-full text-sm text-left">
-              <thead class="bg-slate-100 text-slate-600 text-xs uppercase">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
+            <div>
+              <h3 class="font-bold text-slate-800">Ringkasan Kinerja per Jenjang</h3>
+              <p class="text-xs text-slate-400 mt-0.5">Baris disorot sesuai filter jenjang aktif</p>
+            </div>
+            <span class="text-[10px] font-semibold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full whitespace-nowrap">Semua Jenjang</span>
+          </div>
+          <div class="overflow-x-auto border border-slate-100 rounded-lg">
+            <table class="w-full text-xs sm:text-sm text-left min-w-[480px]">
+              <thead class="bg-slate-100 text-slate-600 text-[11px] uppercase">
                 <tr>
                   <th class="px-4 py-2.5">Jenjang</th>
-                  <th class="px-4 py-2.5 text-right">Lulusan</th>
-                  <th class="px-4 py-2.5 text-right">Lama Studi</th>
-                  <th class="px-4 py-2.5 text-right">Lama TA</th>
-                  <th class="px-4 py-2.5 text-right">Rerata IPK</th>
+                  <th class="px-4 py-2.5 text-right whitespace-nowrap">Lulusan</th>
+                  <th class="px-4 py-2.5 text-right whitespace-nowrap">% Porsi</th>
+                  <th class="px-4 py-2.5 text-right whitespace-nowrap">Lama Studi</th>
+                  <th class="px-4 py-2.5 text-right whitespace-nowrap">Lama TA</th>
+                  <th class="px-4 py-2.5 text-right whitespace-nowrap">Rerata IPK</th>
                 </tr>
               </thead>
               <tbody id="tbodyPerJenjang" class="divide-y divide-slate-100"></tbody>
+              <tfoot id="tfootPerJenjang" class="bg-slate-50 font-semibold text-slate-800 border-t border-slate-200"></tfoot>
             </table>
           </div>
         </div>
@@ -120,37 +156,85 @@
             <h3 class="font-bold text-slate-800">Ringkasan Kinerja Lulusan per Program Studi</h3>
             <p id="lblCountProdi" class="text-xs text-slate-500 mt-0.5"></p>
           </div>
-          <input
-            id="searchProdi"
-            oninput="renderProdiTable()"
-            type="text"
-            placeholder="Cari program studi..."
-            class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm w-full sm:w-64 focus:outline-none focus:ring-2 focus:ring-blue-900"
-          />
+          <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <input
+              id="searchProdi"
+              oninput="renderProdiTable()"
+              type="text"
+              placeholder="Cari prodi / jenjang..."
+              class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm w-full sm:w-64 focus:outline-none focus:ring-2 focus:ring-blue-900"
+            />
+          </div>
         </div>
         <div class="overflow-x-auto">
-          <table class="w-full text-sm text-left">
-            <thead class="bg-slate-100 text-slate-600 text-xs uppercase">
+          <table class="w-full text-xs sm:text-sm text-left min-w-[780px]">
+            <thead class="bg-slate-100 text-slate-600 text-[11px] uppercase">
               <tr>
-                <th class="px-4 py-3">Program Studi</th>
-                <th class="px-4 py-3">Jenjang</th>
-                <th class="px-4 py-3 text-right">Jml Lulusan</th>
-                <th class="px-4 py-3 text-right">Lama Studi (Smt)</th>
-                <th class="px-4 py-3 text-right">Lama TA (Smt)</th>
-                <th class="px-4 py-3 text-right">Rerata IPK</th>
-                <th class="px-4 py-3 text-right">Min / Max IPK</th>
+                <th class="px-4 py-3 w-10">#</th>
+                <th class="px-4 py-3 sortable-th" onclick="toggleSort('prodi')">
+                  Program Studi <span class="sort-ind text-slate-400" data-sort="prodi"></span>
+                </th>
+                <th class="px-4 py-3 sortable-th whitespace-nowrap" onclick="toggleSort('jenjang')">
+                  Jenjang <span class="sort-ind text-slate-400" data-sort="jenjang"></span>
+                </th>
+                <th class="px-4 py-3 text-right sortable-th whitespace-nowrap" onclick="toggleSort('jumlah')">
+                  Jml Lulusan <span class="sort-ind text-slate-400" data-sort="jumlah"></span>
+                </th>
+                <th class="px-4 py-3 text-right whitespace-nowrap">% Porsi</th>
+                <th class="px-4 py-3 text-right sortable-th whitespace-nowrap" onclick="toggleSort('rerataLamaStudiSmt')">
+                  Lama Studi (Smt) <span class="sort-ind text-slate-400" data-sort="rerataLamaStudiSmt"></span>
+                </th>
+                <th class="px-4 py-3 text-right sortable-th whitespace-nowrap" onclick="toggleSort('rerataLamaTaSmt')">
+                  Lama TA (Smt) <span class="sort-ind text-slate-400" data-sort="rerataLamaTaSmt"></span>
+                </th>
+                <th class="px-4 py-3 text-right sortable-th whitespace-nowrap" onclick="toggleSort('rerataIpk')">
+                  Rerata IPK <span class="sort-ind text-slate-400" data-sort="rerataIpk"></span>
+                </th>
+                <th class="px-4 py-3 text-right whitespace-nowrap">Min / Max IPK</th>
               </tr>
             </thead>
             <tbody id="tbodyLulusan" class="divide-y divide-slate-100"></tbody>
+            <tfoot id="tfootLulusan" class="bg-slate-50 font-semibold text-slate-800 border-t border-slate-200"></tfoot>
           </table>
         </div>
+        <p class="px-4 py-2.5 text-[11px] text-slate-400 border-t border-slate-100">
+          Klik judul kolom untuk mengurutkan tabel. Rerata pada baris total mengikuti ringkasan server saat kotak pencarian kosong.
+        </p>
       </div>
     </div>
   </div>
 
   <script>
     let DATA = null;
+    let loadSeq = 0;
     const CHARTS = {};
+    let sortState = { key: "jumlah", dir: "desc" };
+
+    // Plugin Chart.js untuk label angka di ujung batang horizontal (mendukung banyak dataset)
+    const groupedBarValueLabelPlugin = {
+      id: "groupedBarValueLabel",
+      afterDatasetsDraw(chart) {
+        const { ctx } = chart;
+        ctx.save();
+        ctx.font = "600 10px Inter, system-ui, -apple-system, sans-serif";
+        ctx.fillStyle = "#334155";
+        ctx.textBaseline = "middle";
+        ctx.textAlign = "left";
+
+        chart.data.datasets.forEach((dataset, dsIndex) => {
+          const meta = chart.getDatasetMeta(dsIndex);
+          if (!meta || meta.hidden || !Array.isArray(meta.data)) return;
+
+          meta.data.forEach((bar, index) => {
+            const val = Number(dataset.data[index]);
+            if (!Number.isFinite(val) || val <= 0) return;
+            ctx.fillText(val.toFixed(2), bar.x + 5, bar.y);
+          });
+        });
+
+        ctx.restore();
+      }
+    };
 
     document.addEventListener("DOMContentLoaded", loadData);
 
@@ -160,24 +244,55 @@
       CHARTS[id] = new Chart(ctx, config);
     }
 
+    function fmtSmt(val, withUnit = false) {
+      const n = Number(val);
+      if (!Number.isFinite(n) || n <= 0) return "-";
+      const txt = n.toFixed(2);
+      return withUnit ? `${txt} Smt` : txt;
+    }
+
+    function fmtPct(num, denom) {
+      const d = Number(denom);
+      if (!Number.isFinite(d) || d <= 0) return "0.0%";
+      return ((Number(num) || 0) / d * 100).toFixed(1) + "%";
+    }
+
     async function loadData() {
+      const mySeq = ++loadSeq;
       document.getElementById("loadingBox").classList.remove("hidden");
       document.getElementById("errorBox").classList.add("hidden");
       document.getElementById("contentBox").classList.add("hidden");
 
       try {
         const res = await SPS.fetchModul("lulusan");
+        if (mySeq !== loadSeq) return;
+
         DATA = res.data;
         document.getElementById("lastUpdated").textContent = "Pembaruan data: " + (res.generatedAt || "-");
 
-        renderAll();
         document.getElementById("loadingBox").classList.add("hidden");
         document.getElementById("contentBox").classList.remove("hidden");
+        renderAll();
       } catch (err) {
+        if (mySeq !== loadSeq) return;
         document.getElementById("loadingBox").classList.add("hidden");
         document.getElementById("errorMessage").textContent = err.message;
         document.getElementById("errorBox").classList.remove("hidden");
       }
+    }
+
+    function getActiveKpi() {
+      const jenjang = document.getElementById("filterJenjang").value;
+      if (jenjang === "ALL") {
+        return {
+          jumlah: Number(DATA.totalLulusan) || 0,
+          rerataIpk: DATA.rerataIpk,
+          rerataLamaStudiSmt: DATA.rerataLamaStudiSmt,
+          rerataLamaTaSmt: DATA.rerataLamaTaSmt
+        };
+      }
+      const found = (DATA.perJenjang || []).find(j => j.jenjang === jenjang);
+      return found || { jumlah: 0, rerataIpk: 0, rerataLamaStudiSmt: 0, rerataLamaTaSmt: 0 };
     }
 
     function getFilteredProdi() {
@@ -185,23 +300,71 @@
       return (DATA.perProdi || []).filter(p => jenjang === "ALL" || p.jenjang === jenjang);
     }
 
+    function getDisplayProdiRows() {
+      const q = document.getElementById("searchProdi").value.trim().toLowerCase();
+      const filtered = getFilteredProdi().filter(p => {
+        if (!q) return true;
+        return String(p.prodi || "").toLowerCase().includes(q) ||
+               String(p.jenjang || "").toLowerCase().includes(q);
+      });
+
+      const { key, dir } = sortState;
+      const mult = dir === "asc" ? 1 : -1;
+
+      return [...filtered].sort((a, b) => {
+        if (key === "prodi" || key === "jenjang") {
+          const va = String(a[key] || "").toLowerCase();
+          const vb = String(b[key] || "").toLowerCase();
+          return va.localeCompare(vb, "id") * mult;
+        }
+        const na = Number(a[key]);
+        const nb = Number(b[key]);
+        const aMissing = !Number.isFinite(na) || na <= 0;
+        const bMissing = !Number.isFinite(nb) || nb <= 0;
+
+        // Data kosong/0 selalu di bawah agar sorting ascending bermakna
+        if (key !== "jumlah") {
+          if (aMissing && bMissing) return 0;
+          if (aMissing) return 1;
+          if (bMissing) return -1;
+        }
+        return ((Number(na) || 0) - (Number(nb) || 0)) * mult;
+      });
+    }
+
+    function toggleSort(key) {
+      if (sortState.key === key) {
+        sortState.dir = sortState.dir === "asc" ? "desc" : "asc";
+      } else {
+        sortState.key = key;
+        sortState.dir = (key === "prodi" || key === "jenjang") ? "asc" : "desc";
+      }
+      renderProdiTable();
+    }
+
+    function updateSortIndicators() {
+      document.querySelectorAll(".sort-ind").forEach(el => {
+        const k = el.getAttribute("data-sort");
+        if (k === sortState.key) {
+          el.textContent = sortState.dir === "asc" ? "▲" : "▼";
+          el.classList.remove("text-slate-400");
+          el.classList.add("text-blue-900");
+        } else {
+          el.textContent = "↕";
+          el.classList.remove("text-blue-900");
+          el.classList.add("text-slate-400");
+        }
+      });
+    }
+
     function renderAll() {
       if (!DATA) return;
       const jenjang = document.getElementById("filterJenjang").value;
       const filteredProdi = getFilteredProdi();
-      const perTahun = DATA.perTahun || [];
-
-      // KPI mengikuti filter jenjang
-      let kpi = {
-        jumlah: DATA.totalLulusan,
-        rerataIpk: DATA.rerataIpk,
-        rerataLamaStudiSmt: DATA.rerataLamaStudiSmt,
-        rerataLamaTaSmt: DATA.rerataLamaTaSmt
-      };
-      if (jenjang !== "ALL") {
-        const found = (DATA.perJenjang || []).find(j => j.jenjang === jenjang);
-        kpi = found || { jumlah: 0, rerataIpk: 0, rerataLamaStudiSmt: 0, rerataLamaTaSmt: 0 };
-      }
+      const kpi = getActiveKpi();
+      const perTahun = [...(DATA.perTahun || [])].sort((a, b) =>
+        String(a.tahun || "").localeCompare(String(b.tahun || ""), undefined, { numeric: true })
+      );
 
       document.querySelectorAll(".lblJenjang").forEach(el => {
         el.textContent = jenjang === "ALL" ? "S2 & S3" : jenjang;
@@ -209,118 +372,271 @@
       document.getElementById("kpiTotal").textContent = SPS.fmtNum(kpi.jumlah);
       document.getElementById("kpiProdiCount").textContent = `Tersebar di ${filteredProdi.length} entri program studi`;
       document.getElementById("kpiIpk").textContent = SPS.fmtIpk(kpi.rerataIpk);
-      document.getElementById("kpiStudi").textContent = kpi.rerataLamaStudiSmt ? `${kpi.rerataLamaStudiSmt} Smt` : "-";
-      document.getElementById("kpiTa").textContent = kpi.rerataLamaTaSmt ? `${kpi.rerataLamaTaSmt} Smt` : "-";
+      document.getElementById("kpiStudi").textContent = fmtSmt(kpi.rerataLamaStudiSmt, true);
+      document.getElementById("kpiTa").textContent = fmtSmt(kpi.rerataLamaTaSmt, true);
 
-      // Grafik 1: Top 15 Prodi Lama Studi vs TA
-      const topProdi = filteredProdi.slice(0, 15);
-      makeChart("chartLamaProdi", {
-        type: "bar",
-        data: {
-          labels: topProdi.map(p => `${p.prodi} (${p.jenjang})`),
-          datasets: [
-            { label: "Lama Studi (Smt)", data: topProdi.map(p => p.rerataLamaStudiSmt), backgroundColor: "#1e3a8a" },
-            { label: "Lama TA (Smt)", data: topProdi.map(p => p.rerataLamaTaSmt), backgroundColor: "#f59e0b" }
-          ]
-        },
-        options: {
-          indexAxis: "y",
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { position: "bottom" } }
-        }
-      });
+      renderLamaProdiChart();
 
-      // Grafik 2: Lulusan per Tahun
+      // Grafik 2: Lulusan per Tahun (Gabungan S2 & S3)
       makeChart("chartLulusanTahun", {
         type: "line",
         data: {
           labels: perTahun.map(t => t.tahun),
           datasets: [{
             label: "Jumlah Lulusan",
-            data: perTahun.map(t => t.jumlah),
+            data: perTahun.map(t => Number(t.jumlah) || 0),
             borderColor: "#10b981",
             backgroundColor: "rgba(16, 185, 129, 0.15)",
             fill: true,
-            tension: 0.3
+            tension: 0.25,
+            pointRadius: 3.5,
+            pointHoverRadius: 5
           }]
         },
-        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } } }
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: "bottom" },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `${ctx.dataset.label}: ${SPS.fmtNum(ctx.parsed.y)} lulusan`
+              }
+            }
+          },
+          scales: {
+            y: { beginAtZero: true, ticks: { precision: 0 } }
+          }
+        }
       });
 
-      // Grafik 3: Tren Rerata Lama Studi & TA per Tahun
+      // Grafik 3: Tren Rerata Lama Studi & TA per Tahun (Gabungan S2 & S3)
       makeChart("chartTrenStudi", {
         type: "line",
         data: {
           labels: perTahun.map(t => t.tahun),
           datasets: [
-            { label: "Lama Studi (Smt)", data: perTahun.map(t => t.rerataLamaStudiSmt), borderColor: "#1e3a8a", backgroundColor: "#1e3a8a", tension: 0.25 },
-            { label: "Lama TA (Smt)", data: perTahun.map(t => t.rerataLamaTaSmt), borderColor: "#f59e0b", backgroundColor: "#f59e0b", tension: 0.25 }
+            {
+              label: "Lama Studi (Smt)",
+              data: perTahun.map(t => Number(t.rerataLamaStudiSmt) || null),
+              borderColor: "#1e3a8a",
+              backgroundColor: "#1e3a8a",
+              tension: 0.25,
+              spanGaps: true
+            },
+            {
+              label: "Lama TA (Smt)",
+              data: perTahun.map(t => Number(t.rerataLamaTaSmt) || null),
+              borderColor: "#f59e0b",
+              backgroundColor: "#f59e0b",
+              tension: 0.25,
+              spanGaps: true
+            }
           ]
         },
-        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } } }
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: "bottom" },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `${ctx.dataset.label}: ${fmtSmt(ctx.parsed.y, true)}`
+              }
+            }
+          },
+          scales: {
+            y: { beginAtZero: true }
+          }
+        }
       });
 
-      // Tabel Ringkasan per Jenjang
-      document.getElementById("tbodyPerJenjang").innerHTML = (DATA.perJenjang || []).map(j => `
-        <tr class="hover:bg-slate-50">
-          <td class="px-4 py-2.5 font-semibold">
-            <span class="px-2 py-0.5 text-xs rounded-full ${j.jenjang === "S3" ? "bg-amber-100 text-amber-800" : "bg-blue-100 text-blue-800"}">
-              ${SPS.escapeHtml(j.jenjang)}
-            </span>
-          </td>
-          <td class="px-4 py-2.5 text-right font-semibold">${SPS.fmtNum(j.jumlah)}</td>
-          <td class="px-4 py-2.5 text-right">${j.rerataLamaStudiSmt || "-"} Smt</td>
-          <td class="px-4 py-2.5 text-right">${j.rerataLamaTaSmt || "-"} Smt</td>
-          <td class="px-4 py-2.5 text-right font-semibold text-emerald-700">${SPS.fmtIpk(j.rerataIpk)}</td>
-        </tr>
-      `).join("");
-
+      renderPerJenjangTable(jenjang);
       renderProdiTable();
+    }
+
+    function renderLamaProdiChart() {
+      if (!DATA) return;
+      const mode = document.getElementById("chartLamaMode").value;
+      const base = getFilteredProdi();
+      let list = [];
+      let subtitle = "";
+
+      if (mode === "top15_studi") {
+        list = [...base]
+          .filter(p => Number(p.rerataLamaStudiSmt) > 0)
+          .sort((a, b) => (Number(b.rerataLamaStudiSmt) || 0) - (Number(a.rerataLamaStudiSmt) || 0))
+          .slice(0, 15);
+        subtitle = "15 program studi dengan rerata lama studi terlama";
+      } else if (mode === "top15_ta") {
+        list = [...base]
+          .filter(p => Number(p.rerataLamaTaSmt) > 0)
+          .sort((a, b) => (Number(b.rerataLamaTaSmt) || 0) - (Number(a.rerataLamaTaSmt) || 0))
+          .slice(0, 15);
+        subtitle = "15 program studi dengan rerata penyelesaian TA terlama";
+      } else if (mode === "all") {
+        list = [...base].sort((a, b) => (Number(b.jumlah) || 0) - (Number(a.jumlah) || 0));
+        subtitle = `Seluruh ${list.length} program studi (diurutkan dari lulusan terbanyak)`;
+      } else {
+        list = [...base]
+          .sort((a, b) => (Number(b.jumlah) || 0) - (Number(a.jumlah) || 0))
+          .slice(0, 15);
+        subtitle = "15 program studi dengan jumlah lulusan terbanyak";
+      }
+
+      document.getElementById("chartLamaSubtitle").textContent = subtitle;
+      const wrap = document.getElementById("chartLamaWrap");
+      wrap.style.height = list.length > 0 ? Math.max(360, list.length * 38) + "px" : "220px";
+
+      makeChart("chartLamaProdi", {
+        type: "bar",
+        data: {
+          labels: list.map(p => `${p.prodi} (${p.jenjang})`),
+          datasets: [
+            { label: "Lama Studi (Smt)", data: list.map(p => Number(p.rerataLamaStudiSmt) || 0), backgroundColor: "#1e3a8a" },
+            { label: "Lama TA (Smt)", data: list.map(p => Number(p.rerataLamaTaSmt) || 0), backgroundColor: "#f59e0b" }
+          ]
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: { padding: { right: 48 } },
+          plugins: {
+            legend: { position: "bottom" },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `${ctx.dataset.label}: ${fmtSmt(ctx.parsed.x, true)}`,
+                afterBody: (items) => {
+                  const idx = items[0]?.dataIndex;
+                  const p = list[idx];
+                  return p ? [`Jumlah lulusan: ${SPS.fmtNum(p.jumlah)}`] : [];
+                }
+              }
+            }
+          },
+          scales: {
+            x: { beginAtZero: true, grace: "10%" }
+          }
+        },
+        plugins: [groupedBarValueLabelPlugin]
+      });
+    }
+
+    function renderPerJenjangTable(activeJenjang) {
+      const list = DATA.perJenjang || [];
+      const totalAll = Number(DATA.totalLulusan) || list.reduce((s, j) => s + (Number(j.jumlah) || 0), 0);
+
+      document.getElementById("tbodyPerJenjang").innerHTML = list.map(j => {
+        const isActive = activeJenjang === j.jenjang;
+        const rowHighlight = isActive
+          ? (j.jenjang === "S3" ? "bg-amber-50/70" : "bg-blue-50/70")
+          : "hover:bg-slate-50";
+        return `
+          <tr class="${rowHighlight}">
+            <td class="px-4 py-2.5 font-semibold">
+              <span class="px-2 py-0.5 text-xs rounded-full ${j.jenjang === "S3" ? "bg-amber-100 text-amber-800" : "bg-blue-100 text-blue-800"}">
+                ${SPS.escapeHtml(j.jenjang)}
+              </span>
+            </td>
+            <td class="px-4 py-2.5 text-right font-semibold">${SPS.fmtNum(j.jumlah)}</td>
+            <td class="px-4 py-2.5 text-right text-slate-600">${fmtPct(j.jumlah, totalAll)}</td>
+            <td class="px-4 py-2.5 text-right whitespace-nowrap">${fmtSmt(j.rerataLamaStudiSmt, true)}</td>
+            <td class="px-4 py-2.5 text-right whitespace-nowrap">${fmtSmt(j.rerataLamaTaSmt, true)}</td>
+            <td class="px-4 py-2.5 text-right font-semibold ${Number(j.rerataIpk) > 0 ? "text-emerald-700" : "text-slate-400"}">${SPS.fmtIpk(j.rerataIpk)}</td>
+          </tr>
+        `;
+      }).join("") || `<tr><td colspan="6" class="px-4 py-5 text-center text-slate-400">Belum ada ringkasan jenjang.</td></tr>`;
+
+      document.getElementById("tfootPerJenjang").innerHTML = list.length > 0 ? `
+        <tr>
+          <td class="px-4 py-2.5">TOTAL</td>
+          <td class="px-4 py-2.5 text-right">${SPS.fmtNum(totalAll)}</td>
+          <td class="px-4 py-2.5 text-right">100.0%</td>
+          <td class="px-4 py-2.5 text-right whitespace-nowrap">${fmtSmt(DATA.rerataLamaStudiSmt, true)}</td>
+          <td class="px-4 py-2.5 text-right whitespace-nowrap">${fmtSmt(DATA.rerataLamaTaSmt, true)}</td>
+          <td class="px-4 py-2.5 text-right text-emerald-700">${SPS.fmtIpk(DATA.rerataIpk)}</td>
+        </tr>
+      ` : "";
     }
 
     function renderProdiTable() {
       if (!DATA) return;
-      const q = document.getElementById("searchProdi").value.trim().toLowerCase();
-      const rows = getFilteredProdi().filter(p => p.prodi.toLowerCase().includes(q));
+      updateSortIndicators();
 
-      document.getElementById("lblCountProdi").textContent = `Menampilkan ${rows.length} program studi`;
+      const q = document.getElementById("searchProdi").value.trim();
+      const kpi = getActiveKpi();
+      const rows = getDisplayProdiRows();
+      const baseSum = getFilteredProdi().reduce((s, p) => s + (Number(p.jumlah) || 0), 0);
+      const denom = kpi.jumlah > 0 ? kpi.jumlah : baseSum;
 
-      document.getElementById("tbodyLulusan").innerHTML = rows.map(p => {
+      document.getElementById("lblCountProdi").textContent =
+        `Menampilkan ${rows.length} program studi`;
+
+      document.getElementById("tbodyLulusan").innerHTML = rows.map((p, i) => {
         const hasIpk = Number(p.rerataIpk || 0) > 0;
+        const hasMinMax = hasIpk && (Number(p.minIpk) > 0 || Number(p.maxIpk) > 0);
         return `
           <tr class="hover:bg-slate-50">
-            <td class="px-4 py-2.5 font-medium">${SPS.escapeHtml(p.prodi)}</td>
+            <td class="px-4 py-2.5 text-slate-400">${i + 1}</td>
+            <td class="px-4 py-2.5 font-medium text-slate-800">${SPS.escapeHtml(p.prodi)}</td>
             <td class="px-4 py-2.5">
               <span class="px-2 py-0.5 text-xs rounded-full ${p.jenjang === "S3" ? "bg-amber-100 text-amber-800" : "bg-blue-100 text-blue-800"}">
                 ${SPS.escapeHtml(p.jenjang)}
               </span>
             </td>
-            <td class="px-4 py-2.5 text-right">${SPS.fmtNum(p.jumlah)}</td>
-            <td class="px-4 py-2.5 text-right">${p.rerataLamaStudiSmt}</td>
-            <td class="px-4 py-2.5 text-right">${p.rerataLamaTaSmt}</td>
+            <td class="px-4 py-2.5 text-right font-medium">${SPS.fmtNum(p.jumlah)}</td>
+            <td class="px-4 py-2.5 text-right text-slate-500">${fmtPct(p.jumlah, denom)}</td>
+            <td class="px-4 py-2.5 text-right">${fmtSmt(p.rerataLamaStudiSmt)}</td>
+            <td class="px-4 py-2.5 text-right">${fmtSmt(p.rerataLamaTaSmt)}</td>
             <td class="px-4 py-2.5 text-right font-semibold ${hasIpk ? "text-emerald-700" : "text-slate-400"}">${SPS.fmtIpk(p.rerataIpk)}</td>
-            <td class="px-4 py-2.5 text-right text-slate-500">${hasIpk ? `${SPS.fmtIpk(p.minIpk)} / ${SPS.fmtIpk(p.maxIpk)}` : "-"}</td>
+            <td class="px-4 py-2.5 text-right text-slate-500 whitespace-nowrap">${hasMinMax ? `${SPS.fmtIpk(p.minIpk)} / ${SPS.fmtIpk(p.maxIpk)}` : "-"}</td>
           </tr>
         `;
-      }).join("") || `<tr><td colspan="7" class="px-4 py-6 text-center text-slate-400">Program studi tidak ditemukan.</td></tr>`;
+      }).join("") || `<tr><td colspan="9" class="px-4 py-6 text-center text-slate-400">Program studi tidak ditemukan.</td></tr>`;
+
+      const shownSum = rows.reduce((s, p) => s + (Number(p.jumlah) || 0), 0);
+      const isFullSet = !q;
+      document.getElementById("tfootLulusan").innerHTML = rows.length > 0 ? `
+        <tr>
+          <td colspan="3" class="px-4 py-3">${isFullSet ? "TOTAL / RERATA" : "TOTAL HASIL PENCARIAN"}</td>
+          <td class="px-4 py-3 text-right">${SPS.fmtNum(shownSum)}</td>
+          <td class="px-4 py-3 text-right">${fmtPct(shownSum, denom)}</td>
+          <td class="px-4 py-3 text-right">${isFullSet ? fmtSmt(kpi.rerataLamaStudiSmt) : "-"}</td>
+          <td class="px-4 py-3 text-right">${isFullSet ? fmtSmt(kpi.rerataLamaTaSmt) : "-"}</td>
+          <td class="px-4 py-3 text-right text-emerald-700">${isFullSet ? SPS.fmtIpk(kpi.rerataIpk) : "-"}</td>
+          <td class="px-4 py-3 text-right text-slate-400">-</td>
+        </tr>
+      ` : "";
     }
 
     function exportLulusanCSV() {
       if (!DATA) return;
       const jenjang = document.getElementById("filterJenjang").value;
-      const rows = getFilteredProdi().map(p => [
+      const q = document.getElementById("searchProdi").value.trim();
+      const kpi = getActiveKpi();
+      const baseSum = getFilteredProdi().reduce((s, p) => s + (Number(p.jumlah) || 0), 0);
+      const denom = kpi.jumlah > 0 ? kpi.jumlah : baseSum;
+
+      const rows = getDisplayProdiRows().map((p, i) => [
+        i + 1,
         p.prodi,
         p.jenjang,
         p.jumlah,
-        p.rerataLamaStudiSmt,
-        p.rerataLamaTaSmt,
-        p.rerataIpk || "-",
-        p.minIpk || "-",
-        p.maxIpk || "-"
+        denom > 0 ? (((Number(p.jumlah) || 0) / denom) * 100).toFixed(2) : "0.00",
+        Number(p.rerataLamaStudiSmt) > 0 ? Number(p.rerataLamaStudiSmt).toFixed(2) : "-",
+        Number(p.rerataLamaTaSmt) > 0 ? Number(p.rerataLamaTaSmt).toFixed(2) : "-",
+        Number(p.rerataIpk) > 0 ? p.rerataIpk : "-",
+        Number(p.minIpk) > 0 ? p.minIpk : "-",
+        Number(p.maxIpk) > 0 ? p.maxIpk : "-"
       ]);
-      const headers = ["Program Studi", "Jenjang", "Jml Lulusan", "Rerata Lama Studi (Smt)", "Rerata Lama TA (Smt)", "Rerata IPK", "Min IPK", "Max IPK"];
-      SPS.exportCSV(`Kinerja_Lulusan_SPS_UNNES_${jenjang}.csv`, headers, rows);
+
+      const headers = [
+        "No", "Program Studi", "Jenjang", "Jml Lulusan", "Porsi (%)",
+        "Rerata Lama Studi (Smt)", "Rerata Lama TA (Smt)", "Rerata IPK", "Min IPK", "Max IPK"
+      ];
+      const suffix = q ? `${jenjang}_Filter` : jenjang;
+      SPS.exportCSV(`Kinerja_Lulusan_SPS_UNNES_${suffix}.csv`, headers, rows);
     }
   </script>
 </body>
