@@ -41,6 +41,9 @@
         <button onclick="exportProvinsiCSV()" class="bg-blue-900 hover:bg-blue-800 text-white text-xs sm:text-sm font-medium px-3.5 py-1.5 rounded-lg transition">
           Ekspor CSV Provinsi
         </button>
+        <button onclick="exportProdiDNCSV()" class="bg-sky-700 hover:bg-sky-600 text-white text-xs sm:text-sm font-medium px-3.5 py-1.5 rounded-lg transition">
+          Ekspor CSV Prodi DN
+        </button>
         <button onclick="exportNegaraCSV()" class="bg-teal-700 hover:bg-teal-600 text-white text-xs sm:text-sm font-medium px-3.5 py-1.5 rounded-lg transition">
           Ekspor CSV Negara
         </button>
@@ -109,7 +112,7 @@
 
       <!-- PERINGATAN JIKA BACKEND BELUM v3.3 -->
       <div id="v33Warning" class="hidden bg-amber-50 border border-amber-200 text-amber-800 rounded-xl px-4 py-3 text-xs">
-        Filter Tahun Angkatan belum aktif karena backend API belum diperbarui ke <b>Code.gs v3.3</b>. Silakan deploy versi terbaru lalu muat ulang halaman ini.
+        Filter Tahun Angkatan belum aktif karena backend API belum diperbarui ke <b>Code.gs v3.4</b>. Silakan deploy versi terbaru lalu muat ulang halaman ini.
       </div>
 
       <!-- ================================================================ -->
@@ -136,7 +139,7 @@
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h4 class="font-bold text-slate-800">Peta Sebaran Titik Provinsi &amp; Kabupaten/Kota</h4>
-              <p id="indoMapInfo" class="text-xs text-slate-500 mt-0.5">Klik titik pada peta untuk melihat detail jumlah mahasiswa</p>
+              <p id="indoMapInfo" class="text-xs text-slate-500 mt-0.5">Klik titik pada peta untuk melihat detail jumlah mahasiswa &amp; program studi</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <div class="inline-flex rounded-lg border border-slate-300 overflow-hidden text-xs font-medium">
@@ -188,8 +191,8 @@
                 id="searchProvinsi"
                 oninput="renderProvinsiTable()"
                 type="text"
-                placeholder="Cari provinsi..."
-                class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs w-44 focus:outline-none focus:ring-2 focus:ring-blue-900"
+                placeholder="Cari provinsi / prodi..."
+                class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs w-48 focus:outline-none focus:ring-2 focus:ring-blue-900"
               />
             </div>
             <div class="overflow-auto h-80 border border-slate-100 rounded-lg">
@@ -197,7 +200,7 @@
                 <thead class="bg-slate-100 text-slate-600 text-[11px] uppercase sticky top-0">
                   <tr>
                     <th class="px-3 py-2.5 w-10">#</th>
-                    <th class="px-3 py-2.5">Provinsi</th>
+                    <th class="px-3 py-2.5">Provinsi &amp; Program Studi</th>
                     <th class="px-3 py-2.5 text-right whitespace-nowrap">Jumlah</th>
                     <th class="px-3 py-2.5 text-right whitespace-nowrap">% DN</th>
                     <th class="px-3 py-2.5 text-right whitespace-nowrap">% Total</th>
@@ -206,6 +209,70 @@
                 <tbody id="tbodyProvinsi" class="divide-y divide-slate-100"></tbody>
               </table>
             </div>
+          </div>
+        </div>
+
+        <!-- PRODI & ASAL PROVINSI MAHASISWA DALAM NEGERI -->
+        <div class="bg-white p-5 rounded-xl border border-sky-200 shadow-sm space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+            <div>
+              <h4 class="font-bold text-slate-800">Program Studi &amp; Asal Provinsi (Dalam Negeri)</h4>
+              <p id="lblCountProdiDN" class="text-xs text-slate-500 mt-0.5">Memuat rincian prodi &amp; asal provinsi...</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="filterProvinsiProdiDN" onchange="renderProdiDNSection()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white text-slate-700 max-w-[210px]">
+                <option value="ALL">Semua Provinsi</option>
+                <option value="NO_JATENG">Selain Jawa Tengah</option>
+              </select>
+              <select id="filterJenjangProdiDN" onchange="renderProdiDNSection()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white text-slate-700">
+                <option value="ALL">Semua Jenjang (S2 &amp; S3)</option>
+                <option value="S2">Khusus S2 (Magister)</option>
+                <option value="S3">Khusus S3 (Doktor)</option>
+              </select>
+              <input
+                id="searchProdiDN"
+                oninput="renderProdiDNSection()"
+                type="text"
+                placeholder="Cari prodi / provinsi..."
+                class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs w-44 focus:outline-none focus:ring-2 focus:ring-sky-600"
+              />
+              <button onclick="exportProdiDNCSV()" class="bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-medium px-3 py-1.5 rounded-lg transition">
+                Ekspor CSV
+              </button>
+            </div>
+          </div>
+
+          <div id="prodiDNWarning" class="hidden bg-amber-50 border border-amber-200 text-amber-800 rounded-lg px-3.5 py-2.5 text-xs"></div>
+
+          <div id="prodiDNContent" class="space-y-5">
+            <div class="space-y-2">
+              <div id="legendJenjangProdiDN" class="flex flex-wrap items-center gap-4 text-xs text-slate-600"></div>
+              <div class="max-h-[420px] overflow-y-auto pr-1">
+                <div id="chartProdiDNWrap" style="height: 320px;">
+                  <canvas id="chartProdiDN"></canvas>
+                </div>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto border border-slate-100 rounded-lg">
+              <table class="w-full text-xs sm:text-sm text-left min-w-[760px]">
+                <thead class="bg-sky-50 text-sky-900 text-[11px] uppercase">
+                  <tr>
+                    <th class="px-3 py-2.5 w-10">#</th>
+                    <th class="px-3 py-2.5">Program Studi</th>
+                    <th class="px-3 py-2.5 text-center w-20 whitespace-nowrap">Jenjang</th>
+                    <th class="px-3 py-2.5 text-right w-20 whitespace-nowrap">Jumlah</th>
+                    <th id="thPctProdiDN" class="px-3 py-2.5 text-right w-24 whitespace-nowrap">% DN</th>
+                    <th class="px-3 py-2.5 text-center w-20 whitespace-nowrap">Jml Prov</th>
+                    <th class="px-3 py-2.5">Asal Provinsi (terbanyak)</th>
+                  </tr>
+                </thead>
+                <tbody id="tbodyProdiDN" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+            <p class="text-[11px] text-slate-400">
+              Catatan: Klik <b>+X provinsi lainnya</b> pada baris program studi untuk melihat seluruh daftar provinsi asal. Gunakan dropdown <b>Semua Provinsi</b> untuk melihat sebaran prodi khusus dari 1 provinsi atau <b>Selain Jawa Tengah</b>.
+            </p>
           </div>
         </div>
       </section>
@@ -377,9 +444,18 @@
 
   <script>
     let DATA = null;
+    let loadSeq = 0;
+
     let KOTA_YEAR_DATA = null;
     let kotaYearPromise = null;
     let kotaYearError = "";
+
+    let PRODI_DN_YEAR_DATA = null;
+    let PRODI_DN_AGG = null;
+    let prodiDNStatus = "idle"; // idle | loading | ready | error
+    let prodiDNError = "";
+    let LAST_PRODI_DN_ROWS = [];
+    const expandedProdiDNKeys = new Set();
 
     let DN_FILTERED = null;
     let LN_FILTERED = null;
@@ -1117,15 +1193,25 @@
     }
 
     async function loadData() {
+      const mySeq = ++loadSeq;
       document.getElementById("loadingBox").classList.remove("hidden");
       document.getElementById("errorBox").classList.add("hidden");
       document.getElementById("contentBox").classList.add("hidden");
+
       KOTA_YEAR_DATA = null;
       kotaYearPromise = null;
       kotaYearError = "";
 
+      PRODI_DN_YEAR_DATA = null;
+      PRODI_DN_AGG = null;
+      prodiDNStatus = "idle";
+      prodiDNError = "";
+      expandedProdiDNKeys.clear();
+
       try {
         const res = await SPS.fetchModul("provinsi");
+        if (mySeq !== loadSeq) return;
+
         DATA = res.data;
         document.getElementById("lastUpdated").textContent = "Pembaruan data: " + (res.generatedAt || "-");
 
@@ -1144,10 +1230,38 @@
             }
           }
         }, 200);
+
+        // Muat modul rincian Prodi x Provinsi Dalam Negeri di latar belakang
+        loadProdiDNData(mySeq);
       } catch (err) {
+        if (mySeq !== loadSeq) return;
         document.getElementById("loadingBox").classList.add("hidden");
         document.getElementById("errorMessage").textContent = err.message;
         document.getElementById("errorBox").classList.remove("hidden");
+      }
+    }
+
+    async function loadProdiDNData(seqToken) {
+      prodiDNStatus = "loading";
+      prodiDNError = "";
+      renderProdiDNSection();
+
+      try {
+        const res = await SPS.fetchModul("provinsi_prodi");
+        if (seqToken !== loadSeq) return;
+
+        PRODI_DN_YEAR_DATA = res.data;
+        prodiDNStatus = "ready";
+        recomputeProdiDN();
+        populateProvFilterDropdown();
+        renderProvinsiTable();
+        renderProdiDNSection();
+        if (indoMapMode === "provinsi") renderIndoMap();
+      } catch (err) {
+        if (seqToken !== loadSeq) return;
+        prodiDNStatus = "error";
+        prodiDNError = err.message || "Gagal memuat modul provinsi_prodi.";
+        renderProdiDNSection();
       }
     }
 
@@ -1174,7 +1288,7 @@
 
       document.getElementById("v33Warning").classList.add("hidden");
       document.getElementById("globalYearBar").classList.remove("hidden");
-      TAHUN_LIST = [...fi.tahunList].sort(); // ascending: 1998 .. 2026
+      TAHUN_LIST = [...fi.tahunList].sort(); // ascending
       const descYears = [...TAHUN_LIST].reverse();
 
       const opts = `<option value="ALL">Semua</option>` +
@@ -1308,7 +1422,7 @@
     }
 
     // ------------------------------------------------------------------------
-    // AGREGASI DATA TERFILTER (DN & LN)
+    // AGREGASI DATA TERFILTER (DN, PRODI DN, & LN)
     // ------------------------------------------------------------------------
     function computeDNFiltered() {
       const range = getSelectedRange("dnTahunDari", "dnTahunSampai");
@@ -1358,6 +1472,100 @@
         totalProvinsi: byProvinsi.length,
         byProvinsi
       };
+    }
+
+    function recomputeProdiDN() {
+      if (!PRODI_DN_YEAR_DATA || !DN_FILTERED) {
+        PRODI_DN_AGG = null;
+        return;
+      }
+
+      const { provList, prodiList, tuplesByTahun } = PRODI_DN_YEAR_DATA;
+      const yearKeys = DN_FILTERED.range.isAll
+        ? Object.keys(tuplesByTahun || {})
+        : DN_FILTERED.range.years;
+
+      const provProdiMap = {}; // provIdx -> { prodiIdx -> cnt }
+      const prodiProvMap = {}; // prodiIdx -> { provIdx -> cnt }
+      const provTotalMap = {}; // provIdx -> cnt
+
+      yearKeys.forEach(y => {
+        const flat = (tuplesByTahun && tuplesByTahun[y]) || [];
+        for (let i = 0; i < flat.length; i += 3) {
+          const pIdx = flat[i];
+          const prIdx = flat[i + 1];
+          const cnt = flat[i + 2];
+
+          if (!provProdiMap[pIdx]) provProdiMap[pIdx] = {};
+          provProdiMap[pIdx][prIdx] = (provProdiMap[pIdx][prIdx] || 0) + cnt;
+
+          if (!prodiProvMap[prIdx]) prodiProvMap[prIdx] = {};
+          prodiProvMap[prIdx][pIdx] = (prodiProvMap[prIdx][pIdx] || 0) + cnt;
+
+          provTotalMap[pIdx] = (provTotalMap[pIdx] || 0) + cnt;
+        }
+      });
+
+      const byProvProdi = {};
+      const provCounts = {};
+      Object.keys(provProdiMap).forEach(pKey => {
+        const pIdx = Number(pKey);
+        const pName = provList[pIdx];
+        provCounts[pName] = provTotalMap[pIdx] || 0;
+        byProvProdi[pName] = Object.keys(provProdiMap[pKey])
+          .map(prKey => {
+            const prIdx = Number(prKey);
+            const [prodi, jenjang] = prodiList[prIdx];
+            return {
+              prodi,
+              jenjang,
+              label: `${prodi} (${jenjang})`,
+              jumlah: provProdiMap[pKey][prKey]
+            };
+          })
+          .sort((a, b) => b.jumlah - a.jumlah);
+      });
+
+      const byProdiAll = Object.keys(prodiProvMap)
+        .map(prKey => {
+          const prIdx = Number(prKey);
+          const [prodi, jenjang] = prodiList[prIdx];
+          const pList = Object.keys(prodiProvMap[prKey])
+            .map(pKey => ({
+              provinsi: provList[Number(pKey)],
+              jumlah: prodiProvMap[prKey][pKey]
+            }))
+            .sort((a, b) => b.jumlah - a.jumlah);
+          const total = pList.reduce((s, p) => s + p.jumlah, 0);
+          return {
+            key: `${prodi}||${jenjang}`,
+            prodi,
+            jenjang,
+            jumlah: total,
+            provList: pList
+          };
+        })
+        .sort((a, b) => b.jumlah - a.jumlah);
+
+      PRODI_DN_AGG = { byProvProdi, byProdiAll, provCounts };
+    }
+
+    function populateProvFilterDropdown() {
+      const sel = document.getElementById("filterProvinsiProdiDN");
+      const prev = sel.value || "ALL";
+      const provEntries = PRODI_DN_AGG
+        ? Object.entries(PRODI_DN_AGG.provCounts).sort((a, b) => b[1] - a[1])
+        : [];
+
+      const validValues = new Set(["ALL", "NO_JATENG", ...provEntries.map(e => e[0])]);
+      sel.innerHTML =
+        `<option value="ALL">Semua Provinsi</option>` +
+        `<option value="NO_JATENG">Selain Jawa Tengah</option>` +
+        provEntries.map(([name, cnt]) =>
+          `<option value="${SPS.escapeHtml(name)}">${SPS.escapeHtml(name)} (${SPS.fmtNum(cnt)})</option>`
+        ).join("");
+
+      sel.value = validValues.has(prev) ? prev : "ALL";
     }
 
     function computeLNFiltered() {
@@ -1542,6 +1750,9 @@
     function refreshDalamNegeri() {
       if (!DATA) return;
       DN_FILTERED = computeDNFiltered();
+      recomputeProdiDN();
+      if (PRODI_DN_AGG) populateProvFilterDropdown();
+
       const { range, totalAll, totalDN, totalProvinsi, byProvinsi } = DN_FILTERED;
       const pctDN = totalAll > 0 ? round2((totalDN / totalAll) * 100) : 0;
       const topProv = byProvinsi[0] || { provinsi: "-", jumlah: 0, persentase: 0 };
@@ -1563,6 +1774,7 @@
       renderIndoMap();
       renderTopProvChart();
       renderProvinsiTable();
+      renderProdiDNSection();
     }
 
     function refreshLuarNegeri() {
@@ -1660,6 +1872,15 @@
           const r = calcRadius(p.jumlah, maxVal, 6, 30);
           const color = filter === "NO_JATENG" ? "#0d9488" : "#0284c7";
 
+          const provProdiList = (PRODI_DN_AGG && PRODI_DN_AGG.byProvProdi[p.provinsi]) || [];
+          const topProdi = provProdiList.slice(0, 6);
+          const remProdi = Math.max(0, provProdiList.length - topProdi.length);
+          const prodiHtml = topProdi.map(item =>
+            `<div style="font-size:11px;line-height:1.45;color:#334155;">• ${SPS.escapeHtml(item.label)}: <b>${SPS.fmtNum(item.jumlah)}</b></div>`
+          ).join("") + (remProdi > 0
+            ? `<div style="font-size:10px;color:#64748b;margin-top:2px;">+ ${remProdi} prodi lainnya</div>`
+            : "");
+
           L.circleMarker(coord, {
             radius: r,
             color: "#1e3a8a",
@@ -1669,12 +1890,18 @@
           })
             .bindTooltip(`${SPS.escapeHtml(p.provinsi)}: ${SPS.fmtNum(p.jumlah)} mhs`, { direction: "top" })
             .bindPopup(`
-              <div style="min-width:175px">
-                <strong>${SPS.escapeHtml(p.provinsi)}</strong><br/>
+              <div style="min-width:210px;max-width:275px">
+                <strong style="font-size:13px">${SPS.escapeHtml(p.provinsi)}</strong><br/>
                 <span style="font-size:11px;color:#64748b">${SPS.escapeHtml(range.label)}</span><br/>
                 Jumlah: <b>${SPS.fmtNum(p.jumlah)}</b> mahasiswa<br/>
                 Porsi Dalam Negeri: <b>${p.persentase}%</b><br/>
                 Porsi Total Angkatan: <b>${p.persentaseTotal}%</b>
+                ${prodiHtml ? `
+                  <div style="margin-top:6px;padding-top:6px;border-top:1px solid #e2e8f0;">
+                    <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#0369a1;margin-bottom:2px;">Program Studi (${provProdiList.length})</div>
+                    ${prodiHtml}
+                  </div>
+                ` : ""}
               </div>
             `)
             .addTo(indoLayer);
@@ -1685,7 +1912,7 @@
             ? `Mode Titik Provinsi (${range.label}) — menampilkan ${mappedCount} provinsi${filter === "NO_JATENG" ? " (tanpa Jawa Tengah)" : ""}`
             : `Mode Titik Provinsi (${range.label}) — tidak ada data mahasiswa untuk ditampilkan.`;
         document.getElementById("indoMapFootnote").textContent =
-          "Ukuran lingkaran proporsional terhadap jumlah mahasiswa. Data mahasiswa luar negeri ditampilkan terpisah pada Peta Dunia di Bagian 2.";
+          "Klik titik provinsi untuk melihat rincian program studi. Data mahasiswa luar negeri ditampilkan terpisah pada Peta Dunia di Bagian 2.";
       } else {
         let cityItems = [];
 
@@ -1693,14 +1920,13 @@
           cityItems = DATA.byKabKota || [];
         } else {
           const kData = await ensureKotaYearData();
-          // Cegah overwrite jika pengguna sempat pindah mode/tahun saat fetch berlangsung
           if (indoMapMode !== "kota" || DN_FILTERED.range.label !== range.label) return;
 
           if (!kData) {
             document.getElementById("indoMapInfo").textContent =
               `Gagal memuat rincian Kab/Kota per angkatan (${kotaYearError}).`;
             document.getElementById("indoMapFootnote").textContent =
-              "Pastikan Code.gs v3.3 sudah di-deploy agar modul ?modul=provinsi_kota tersedia.";
+              "Pastikan Code.gs v3.4 sudah di-deploy agar modul ?modul=provinsi_kota tersedia.";
             return;
           }
 
@@ -1849,7 +2075,7 @@
     }
 
     // ------------------------------------------------------------------------
-    // BAGIAN 1: GRAFIK & TABEL DALAM NEGERI
+    // BAGIAN 1: GRAFIK, TABEL PROVINSI, & PRODI DALAM NEGERI
     // ------------------------------------------------------------------------
     function renderTopProvChart() {
       if (!DN_FILTERED) return;
@@ -1881,19 +2107,249 @@
     function renderProvinsiTable() {
       if (!DN_FILTERED) return;
       const q = document.getElementById("searchProvinsi").value.trim().toLowerCase();
-      const rows = DN_FILTERED.byProvinsi.filter(p => p.provinsi.toLowerCase().includes(q));
+
+      const rows = DN_FILTERED.byProvinsi.filter(p => {
+        if (!q) return true;
+        const inProv = p.provinsi.toLowerCase().includes(q);
+        if (inProv) return true;
+        const prodiList = (PRODI_DN_AGG && PRODI_DN_AGG.byProvProdi[p.provinsi]) || [];
+        return prodiList.some(item => item.label.toLowerCase().includes(q));
+      });
+
       document.getElementById("lblCountProv").textContent =
         `Menampilkan ${rows.length} provinsi dalam negeri (${DN_FILTERED.range.label})`;
 
-      document.getElementById("tbodyProvinsi").innerHTML = rows.map((r, i) => `
-        <tr class="hover:bg-slate-50">
-          <td class="px-3 py-2 text-slate-400">${i + 1}</td>
-          <td class="px-3 py-2 font-medium">${SPS.escapeHtml(r.provinsi)}</td>
-          <td class="px-3 py-2 text-right">${SPS.fmtNum(r.jumlah)}</td>
-          <td class="px-3 py-2 text-right font-semibold text-sky-700">${r.persentase}%</td>
-          <td class="px-3 py-2 text-right text-slate-500">${r.persentaseTotal}%</td>
-        </tr>
-      `).join("") || `<tr><td colspan="5" class="px-3 py-6 text-center text-slate-400">Provinsi tidak ditemukan pada periode yang dipilih.</td></tr>`;
+      document.getElementById("tbodyProvinsi").innerHTML = rows.map((r, i) => {
+        const prodiList = (PRODI_DN_AGG && PRODI_DN_AGG.byProvProdi[r.provinsi]) || [];
+        let prodiSummary = "";
+
+        if (prodiList.length > 0) {
+          const inProv = !q || r.provinsi.toLowerCase().includes(q);
+          const matching = q ? prodiList.filter(item => item.label.toLowerCase().includes(q)) : [];
+          const displaySource = (!inProv && matching.length > 0) ? matching : prodiList;
+          const topItems = displaySource.slice(0, 3);
+          const rem = Math.max(0, displaySource.length - topItems.length);
+          prodiSummary = topItems
+            .map(p => `${SPS.escapeHtml(p.label)} (${SPS.fmtNum(p.jumlah)})`)
+            .join(", ") + (rem > 0 ? ` <span class="text-slate-400">+${rem} prodi lain</span>` : "");
+        }
+
+        return `
+          <tr class="hover:bg-slate-50 align-top">
+            <td class="px-3 py-2 text-slate-400">${i + 1}</td>
+            <td class="px-3 py-2">
+              <div class="font-medium text-slate-800">${SPS.escapeHtml(r.provinsi)}</div>
+              ${prodiSummary ? `<div class="text-[11px] text-slate-500 mt-0.5 leading-snug">${prodiSummary}</div>` : ""}
+            </td>
+            <td class="px-3 py-2 text-right">${SPS.fmtNum(r.jumlah)}</td>
+            <td class="px-3 py-2 text-right font-semibold text-sky-700">${r.persentase}%</td>
+            <td class="px-3 py-2 text-right text-slate-500">${r.persentaseTotal}%</td>
+          </tr>
+        `;
+      }).join("") || `<tr><td colspan="5" class="px-3 py-6 text-center text-slate-400">Provinsi atau prodi tidak ditemukan pada periode yang dipilih.</td></tr>`;
+    }
+
+    function getFilteredProdiDNResult() {
+      if (!PRODI_DN_AGG) {
+        return { rows: [], denom: 0, provFilter: "ALL", scopeLabel: "Semua Provinsi", pctHeader: "% DN" };
+      }
+
+      const provFilter = document.getElementById("filterProvinsiProdiDN").value || "ALL";
+      const jenjangFilter = document.getElementById("filterJenjangProdiDN").value || "ALL";
+      const q = document.getElementById("searchProdiDN").value.trim().toLowerCase();
+
+      const scopeLabel = provFilter === "ALL"
+        ? "Semua Provinsi"
+        : provFilter === "NO_JATENG"
+          ? "Selain Jawa Tengah"
+          : provFilter;
+
+      const pctHeader = provFilter === "ALL"
+        ? "% DN"
+        : provFilter === "NO_JATENG"
+          ? "% Luar Jateng"
+          : "% Prov";
+
+      let denom = 0;
+      const scopedItems = [];
+
+      PRODI_DN_AGG.byProdiAll.forEach(item => {
+        const filteredProvs = item.provList.filter(p => {
+          if (provFilter === "NO_JATENG") return p.provinsi.toLowerCase() !== "jawa tengah";
+          if (provFilter !== "ALL") return p.provinsi === provFilter;
+          return true;
+        });
+
+        const jumlah = filteredProvs.reduce((s, p) => s + p.jumlah, 0);
+        if (jumlah === 0) return;
+        denom += jumlah;
+
+        scopedItems.push({
+          key: item.key,
+          prodi: item.prodi,
+          jenjang: item.jenjang,
+          jumlah,
+          provList: filteredProvs
+        });
+      });
+
+      const rows = scopedItems
+        .filter(item => {
+          if (jenjangFilter !== "ALL" && item.jenjang !== jenjangFilter) return false;
+          if (!q) return true;
+          const inProdi = item.prodi.toLowerCase().includes(q) || item.jenjang.toLowerCase().includes(q);
+          const inProv = item.provList.some(p => p.provinsi.toLowerCase().includes(q));
+          return inProdi || inProv;
+        })
+        .map(item => ({
+          ...item,
+          persentase: denom > 0 ? round2((item.jumlah / denom) * 100) : 0
+        }))
+        .sort((a, b) => b.jumlah - a.jumlah);
+
+      return { rows, denom, provFilter, scopeLabel, pctHeader };
+    }
+
+    function toggleExpandProdiDN(rowIdx) {
+      const row = LAST_PRODI_DN_ROWS[rowIdx];
+      if (!row) return;
+      if (expandedProdiDNKeys.has(row.key)) expandedProdiDNKeys.delete(row.key);
+      else expandedProdiDNKeys.add(row.key);
+      renderProdiDNSection();
+    }
+
+    function renderProdiDNSection() {
+      const warnEl = document.getElementById("prodiDNWarning");
+      const contentEl = document.getElementById("prodiDNContent");
+      const lblEl = document.getElementById("lblCountProdiDN");
+
+      if (prodiDNStatus === "loading" || prodiDNStatus === "idle") {
+        warnEl.classList.add("hidden");
+        lblEl.textContent = "Memuat rincian program studi & asal provinsi dalam negeri...";
+        return;
+      }
+
+      if (prodiDNStatus === "error") {
+        warnEl.innerHTML =
+          `Rincian Prodi &amp; Asal Provinsi Dalam Negeri belum tersedia (<b>${SPS.escapeHtml(prodiDNError)}</b>). Pastikan <b>Code.gs v3.4</b> sudah di-deploy lalu muat ulang halaman.`;
+        warnEl.classList.remove("hidden");
+        contentEl.classList.add("hidden");
+        lblEl.textContent = "Backend modul provinsi_prodi belum aktif.";
+        return;
+      }
+
+      warnEl.classList.add("hidden");
+      contentEl.classList.remove("hidden");
+
+      const { rows, scopeLabel, pctHeader } = getFilteredProdiDNResult();
+      LAST_PRODI_DN_ROWS = rows;
+
+      const totalMhs = rows.reduce((s, r) => s + r.jumlah, 0);
+      const totalS2 = rows.filter(r => r.jenjang === "S2").reduce((s, r) => s + r.jumlah, 0);
+      const totalS3 = rows.filter(r => r.jenjang === "S3").reduce((s, r) => s + r.jumlah, 0);
+      const totalLain = totalMhs - totalS2 - totalS3;
+      const uniqueProdi = new Set(rows.map(r => r.prodi)).size;
+
+      document.getElementById("thPctProdiDN").textContent = pctHeader;
+      lblEl.textContent = rows.length > 0
+        ? `Menampilkan ${rows.length} program (${uniqueProdi} prodi unik) • ${SPS.fmtNum(totalMhs)} mhs • ${scopeLabel} • ${DN_FILTERED.range.label}`
+        : `Tidak ada data prodi dalam negeri untuk filter ${scopeLabel} (${DN_FILTERED.range.label}).`;
+
+      document.getElementById("legendJenjangProdiDN").innerHTML = `
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-3 h-3 rounded-sm bg-sky-600 inline-block"></span>
+          S2 Magister: <b>${SPS.fmtNum(totalS2)}</b> mhs
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-3 h-3 rounded-sm bg-blue-900 inline-block"></span>
+          S3 Doktor: <b>${SPS.fmtNum(totalS3)}</b> mhs
+        </span>
+        ${totalLain > 0 ? `
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-3 h-3 rounded-sm bg-slate-500 inline-block"></span>
+            Lainnya: <b>${SPS.fmtNum(totalLain)}</b> mhs
+          </span>
+        ` : ""}
+      `;
+
+      const chartWrap = document.getElementById("chartProdiDNWrap");
+      chartWrap.style.height = rows.length > 0 ? Math.max(300, rows.length * 26) + "px" : "200px";
+
+      makeChart("chartProdiDN", {
+        type: "bar",
+        data: {
+          labels: rows.map(r => `${r.prodi} (${r.jenjang})`),
+          datasets: [{
+            label: "Mahasiswa Dalam Negeri",
+            data: rows.map(r => r.jumlah),
+            backgroundColor: rows.map(r =>
+              r.jenjang === "S3" ? "#1e3a8a" : r.jenjang === "S2" ? "#0284c7" : "#64748b"
+            )
+          }]
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                afterLabel: (ctx) => {
+                  const r = rows[ctx.dataIndex];
+                  if (!r) return "";
+                  return [`${pctHeader}: ${r.persentase}%`, `Asal provinsi: ${r.provList.length}`];
+                }
+              }
+            }
+          },
+          scales: {
+            x: { beginAtZero: true, ticks: { precision: 0 } }
+          }
+        }
+      });
+
+      document.getElementById("tbodyProdiDN").innerHTML = rows.map((r, i) => {
+        const badgeCls = r.jenjang === "S3"
+          ? "bg-blue-100 text-blue-900"
+          : r.jenjang === "S2"
+            ? "bg-sky-100 text-sky-800"
+            : "bg-slate-100 text-slate-700";
+
+        const isExpanded = expandedProdiDNKeys.has(r.key);
+        const visibleProvs = isExpanded ? r.provList : r.provList.slice(0, 5);
+        const hiddenCount = Math.max(0, r.provList.length - visibleProvs.length);
+
+        const provBadges = visibleProvs.map(p => `
+          <span class="inline-flex items-center gap-1 bg-slate-100 text-slate-700 text-[11px] px-2 py-0.5 rounded-full">
+            ${SPS.escapeHtml(p.provinsi)} <b class="text-sky-800">${SPS.fmtNum(p.jumlah)}</b>
+          </span>
+        `).join(" ");
+
+        const toggleBtn = r.provList.length > 5
+          ? `<button onclick="toggleExpandProdiDN(${i})" class="inline-flex items-center bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-[11px] font-medium px-2 py-0.5 rounded-full transition">
+               ${isExpanded ? "Ringkas" : `+${hiddenCount} provinsi lainnya`}
+             </button>`
+          : "";
+
+        return `
+          <tr class="hover:bg-sky-50/40 align-top">
+            <td class="px-3 py-2.5 text-slate-400">${i + 1}</td>
+            <td class="px-3 py-2.5 font-medium text-slate-800">${SPS.escapeHtml(r.prodi)}</td>
+            <td class="px-3 py-2.5 text-center">
+              <span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full ${badgeCls}">
+                ${SPS.escapeHtml(r.jenjang)}
+              </span>
+            </td>
+            <td class="px-3 py-2.5 text-right font-semibold text-slate-800">${SPS.fmtNum(r.jumlah)}</td>
+            <td class="px-3 py-2.5 text-right font-semibold text-sky-700">${r.persentase}%</td>
+            <td class="px-3 py-2.5 text-center text-slate-600 font-medium">${SPS.fmtNum(r.provList.length)}</td>
+            <td class="px-3 py-2.5">
+              <div class="flex flex-wrap gap-1">${provBadges} ${toggleBtn}</div>
+            </td>
+          </tr>
+        `;
+      }).join("") || `<tr><td colspan="7" class="px-3 py-6 text-center text-slate-400">Tidak ada program studi yang sesuai filter.</td></tr>`;
     }
 
     // ------------------------------------------------------------------------
@@ -2056,9 +2512,32 @@
     // ------------------------------------------------------------------------
     function exportProvinsiCSV() {
       if (!DN_FILTERED) return;
-      const headers = ["No", "Rentang Angkatan", "Provinsi Dalam Negeri", "Jumlah Mahasiswa", "Persentase DN (%)", "Persentase Total Angkatan (%)"];
-      const rows = DN_FILTERED.byProvinsi.map((r, i) => [i + 1, DN_FILTERED.range.label, r.provinsi, r.jumlah, r.persentase, r.persentaseTotal]);
+      const headers = [
+        "No", "Rentang Angkatan", "Provinsi Dalam Negeri",
+        "Jumlah Mahasiswa", "Persentase DN (%)", "Persentase Total Angkatan (%)",
+        "Rincian Program Studi"
+      ];
+      const rows = DN_FILTERED.byProvinsi.map((r, i) => {
+        const prodiList = (PRODI_DN_AGG && PRODI_DN_AGG.byProvProdi[r.provinsi]) || [];
+        const prodiText = prodiList.map(p => `${p.label} (${p.jumlah})`).join("; ");
+        return [i + 1, DN_FILTERED.range.label, r.provinsi, r.jumlah, r.persentase, r.persentaseTotal, prodiText];
+      });
       SPS.exportCSV(`Sebaran_Provinsi_DN_${DN_FILTERED.range.fileTag}_SPS_UNNES.csv`, headers, rows);
+    }
+
+    function exportProdiDNCSV() {
+      if (!DN_FILTERED || !PRODI_DN_AGG) return;
+      const { rows, scopeLabel, pctHeader } = getFilteredProdiDNResult();
+      const headers = [
+        "No", "Rentang Angkatan", "Cakupan Provinsi", "Program Studi", "Jenjang",
+        "Jumlah Mahasiswa DN", `${pctHeader} (%)`, "Jumlah Provinsi Asal", "Rincian Asal Provinsi"
+      ];
+      const csvRows = rows.map((r, i) => {
+        const provText = r.provList.map(p => `${p.provinsi} (${p.jumlah})`).join("; ");
+        return [i + 1, DN_FILTERED.range.label, scopeLabel, r.prodi, r.jenjang, r.jumlah, r.persentase, r.provList.length, provText];
+      });
+      const safeScope = scopeLabel.replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_|_$/g, "");
+      SPS.exportCSV(`Prodi_Asal_Provinsi_DN_${DN_FILTERED.range.fileTag}_${safeScope}_SPS_UNNES.csv`, headers, csvRows);
     }
 
     function exportNegaraCSV() {
