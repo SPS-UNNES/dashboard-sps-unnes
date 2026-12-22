@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sistem Informasi Akademik — SPS UNNES</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="config.js?v=20261221"></script>
+  <script src="config.js?v=20261222"></script>
   <style>
     body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
     .menu-item.active {
@@ -17,10 +17,8 @@
   </style>
 </head>
 <body class="bg-slate-100 text-slate-800 h-screen overflow-hidden flex">
-
   <!-- BACKDROP MOBILE -->
   <div id="mobileBackdrop" onclick="toggleSidebar(false)" class="hidden fixed inset-0 bg-slate-900/50 z-30 lg:hidden"></div>
-
   <!-- SIDEBAR MENU -->
   <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-64 bg-blue-950 text-slate-100 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 shadow-xl">
     <div class="px-5 py-5 border-b border-blue-900/80 flex items-center justify-between">
@@ -33,10 +31,8 @@
       </div>
       <button onclick="toggleSidebar(false)" class="lg:hidden text-blue-200 hover:text-white text-xl leading-none">&times;</button>
     </div>
-
     <!-- DAFTAR MENU OTOMATIS DARI config.js -->
     <nav id="sidebarMenu" class="flex-1 overflow-y-auto py-4 px-3 space-y-5"></nav>
-
     <div class="p-4 border-t border-blue-900/80 text-[11px] text-blue-300/80 space-y-1">
       <div id="sidebarAdminBadge" class="hidden inline-flex items-center gap-1.5 bg-amber-400/20 text-amber-300 font-semibold px-2.5 py-1 rounded-full mb-1">
         <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
@@ -45,10 +41,8 @@
       <p>Data publik menampilkan agregasi.</p>
     </div>
   </aside>
-
   <!-- AREA KANAN: TOPBAR + IFRAME -->
   <div class="flex-1 flex flex-col min-w-0 h-screen">
-
     <!-- TOPBAR -->
     <header class="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex items-center justify-between gap-3 shrink-0">
       <div class="flex items-center gap-3 min-w-0">
@@ -62,7 +56,6 @@
           <p id="pageSubtitle" class="text-xs text-slate-500 truncate"></p>
         </div>
       </div>
-
       <div class="flex items-center gap-2 shrink-0">
         <button onclick="reloadActiveFrame()" title="Muat ulang halaman ini" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium px-3 py-2 rounded-lg transition">
           Muat Ulang
@@ -78,11 +71,9 @@
         </button>
       </div>
     </header>
-
     <!-- CONTAINER IFRAME KONTEN MODUL (KEEP-ALIVE) -->
     <main id="frameContainer" class="flex-1 relative bg-slate-50 overflow-hidden"></main>
   </div>
-
   <!-- MODAL LOGIN ADMIN -->
   <div id="loginModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6">
@@ -106,21 +97,21 @@
       </form>
     </div>
   </div>
-
   <script>
     let activeMenuId = null;
     const FRAME_MAP = {};
     const SPS_CACHE_PREFIX = "sps_swr_v1_";
     const SPS_CACHE_TTL_MS = 30 * 60 * 1000; // 30 menit
-    const PREFETCH_MODULES = ["provinsi", "lulusan", "provinsi_prodi", "animo"];
-
+    const PREFETCH_MODULES = ["provinsi", "lulusan", "provinsi_prodi", "animo", "dosen"];
     document.addEventListener("DOMContentLoaded", () => {
       syncAdminUI();
       loadRouteFromHash();
       window.addEventListener("hashchange", loadRouteFromHash);
       schedulePrefetch();
     });
-
+    function getCacheKey(modul) {
+      return (modul === "dosen" ? "sps_swr_v1_1_" : SPS_CACHE_PREFIX) + modul;
+    }
     function getModulesForMenu(item) {
       if (!item) return [];
       const key = (String(item.id || "") + " " + String(item.file || "")).toLowerCase();
@@ -129,18 +120,18 @@
       }
       if (key.includes("lulusan")) return ["lulusan"];
       if (key.includes("animo")) return ["animo"];
+      if (key.includes("dosen")) return ["dosen"];
       if (key.includes("ringkasan")) return ["ringkasan"];
       return [];
     }
-
     function clearLocalCacheForMenu(item) {
       try {
         getModulesForMenu(item).forEach((m) => {
           localStorage.removeItem(SPS_CACHE_PREFIX + m);
+          localStorage.removeItem("sps_swr_v1_1_" + m);
         });
       } catch (_) {}
     }
-
     function clearAllLocalCache() {
       try {
         const toRemove = [];
@@ -151,7 +142,6 @@
         toRemove.forEach((k) => localStorage.removeItem(k));
       } catch (_) {}
     }
-
     function destroyFramesByFilter(predicate) {
       Object.keys(FRAME_MAP).forEach((id) => {
         if (predicate(id)) {
@@ -160,14 +150,12 @@
         }
       });
     }
-
     function destroyAdminFrames() {
       const adminIds = new Set(
         (SPS_CONFIG.MENUS || []).filter((m) => m.adminOnly).map((m) => m.id)
       );
       destroyFramesByFilter((id) => adminIds.has(id));
     }
-
     function appendCacheBuster(url) {
       const hashIdx = url.indexOf("#");
       const base = hashIdx >= 0 ? url.slice(0, hashIdx) : url;
@@ -175,17 +163,15 @@
       const sep = base.includes("?") ? "&" : "?";
       return `${base}${sep}_r=${Date.now()}${hash}`;
     }
-
     function schedulePrefetch() {
       if (!window.SPS || typeof SPS.fetchModul !== "function") return;
       const run = async () => {
         const activeItem = (SPS_CONFIG.MENUS || []).find((m) => m.id === activeMenuId);
         const skipSet = new Set(getModulesForMenu(activeItem));
-
         for (const modul of PREFETCH_MODULES) {
           if (skipSet.has(modul)) continue;
           try {
-            const key = SPS_CACHE_PREFIX + modul;
+            const key = getCacheKey(modul);
             const raw = localStorage.getItem(key);
             if (raw) {
               const cached = JSON.parse(raw);
@@ -202,7 +188,6 @@
           }
         }
       };
-
       setTimeout(() => {
         if ("requestIdleCallback" in window) {
           requestIdleCallback(() => run(), { timeout: 3000 });
@@ -211,7 +196,6 @@
         }
       }, 2500);
     }
-
     function toggleSidebar(open) {
       const sb = document.getElementById("sidebar");
       const bd = document.getElementById("mobileBackdrop");
@@ -223,18 +207,15 @@
         bd.classList.add("hidden");
       }
     }
-
     function renderSidebar() {
       const isAdmin = SPS.isAdmin();
       const menus = SPS_CONFIG.MENUS.filter((m) => !m.adminOnly || isAdmin);
       const groups = {};
-
       menus.forEach((m) => {
         const g = m.group || "Menu";
         if (!groups[g]) groups[g] = [];
         groups[g].push(m);
       });
-
       const container = document.getElementById("sidebarMenu");
       container.innerHTML = Object.keys(groups).map((groupName) => {
         const itemsHtml = groups[groupName].map((m) => {
@@ -249,7 +230,6 @@
             </button>
           `;
         }).join("");
-
         return `
           <div>
             <p class="px-3 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-blue-300/70">${SPS.escapeHtml(groupName)}</p>
@@ -258,7 +238,6 @@
         `;
       }).join("");
     }
-
     function selectMenu(menuId) {
       if (window.location.hash !== "#" + menuId) {
         window.location.hash = "#" + menuId;
@@ -267,36 +246,29 @@
       }
       toggleSidebar(false);
     }
-
     function loadRouteFromHash() {
       const hashId = (window.location.hash || "").replace(/^#/, "").trim();
       const target = SPS_CONFIG.MENUS.find((m) => m.id === hashId);
-
       if (target && (!target.adminOnly || SPS.isAdmin())) {
         loadMenu(target.id);
       } else {
         loadMenu(SPS_CONFIG.MENUS[0].id);
       }
     }
-
     function loadMenu(menuId, forceReload = false) {
       const item = SPS_CONFIG.MENUS.find((m) => m.id === menuId) || SPS_CONFIG.MENUS[0];
       if (!item) return;
-
       activeMenuId = item.id;
       document.getElementById("pageTitle").textContent = item.label;
       document.getElementById("pageSubtitle").textContent = item.subtitle || "";
       document.title = `${item.label} — SPS UNNES`;
-
       const container = document.getElementById("frameContainer");
-
       // Sembunyikan iframe menu lain tanpa menghancurkan DOM (keep-alive)
       Object.keys(FRAME_MAP).forEach((id) => {
         if (id !== item.id) {
           FRAME_MAP[id].classList.add("hidden");
         }
       });
-
       let frame = FRAME_MAP[item.id];
       if (!frame) {
         frame = document.createElement("iframe");
@@ -326,14 +298,11 @@
           frame.contentWindow.postMessage({ type: "sps:activated", menuId: item.id }, "*");
         }
       }
-
       renderSidebar();
     }
-
     function reloadActiveFrame() {
       if (activeMenuId) loadMenu(activeMenuId, true);
     }
-
     function syncAdminUI() {
       const isLoggedIn = SPS.isAdmin();
       document.getElementById("btnOpenLogin").classList.toggle("hidden", isLoggedIn);
@@ -342,17 +311,14 @@
       document.getElementById("sidebarAdminBadge").classList.toggle("hidden", !isLoggedIn);
       renderSidebar();
     }
-
     function openLoginModal() {
       document.getElementById("loginError").classList.add("hidden");
       document.getElementById("loginModal").classList.remove("hidden");
       document.getElementById("loginUser").focus();
     }
-
     function closeLoginModal() {
       document.getElementById("loginModal").classList.add("hidden");
     }
-
     async function submitLogin(e) {
       e.preventDefault();
       const btn = document.getElementById("btnSubmitLogin");
@@ -360,14 +326,12 @@
       errBox.classList.add("hidden");
       btn.disabled = true;
       btn.textContent = "Memverifikasi...";
-
       try {
         const res = await SPS.postAPI({
           action: "login",
           username: document.getElementById("loginUser").value.trim(),
           password: document.getElementById("loginPass").value
         });
-
         if (res.status === "success") {
           SPS.setToken(res.token);
           document.getElementById("loginPass").value = "";
@@ -386,7 +350,6 @@
         btn.textContent = "Masuk";
       }
     }
-
     async function logoutAdmin() {
       const token = SPS.getToken();
       if (token) {
@@ -400,7 +363,6 @@
         selectMenu(SPS_CONFIG.MENUS[0].id);
       }
     }
-
     function handleAdminUnauthorized() {
       SPS.clearToken();
       destroyAdminFrames();
@@ -409,7 +371,6 @@
       selectMenu(SPS_CONFIG.MENUS[0].id);
       openLoginModal();
     }
-
     async function clearServerCache() {
       const token = SPS.getToken();
       if (!token) return;
