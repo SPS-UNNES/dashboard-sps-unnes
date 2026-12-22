@@ -6,7 +6,7 @@
   <title>Dosen Pengampu MK — SPS UNNES</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-  <script src="config.js?v=20261221"></script>
+  <script src="config.js?v=20261222"></script>
   <style>
     body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
     .sortable-th { cursor: pointer; user-select: none; }
@@ -74,11 +74,13 @@
         </span>
       </div>
     </div>
+
     <!-- LOADING -->
     <div id="loadingBox" class="bg-white rounded-xl border border-slate-200 p-10 text-center shadow-sm">
       <div class="inline-block w-8 h-8 border-4 border-blue-900 border-t-transparent rounded-full animate-spin mb-3"></div>
       <p class="text-slate-600 font-medium">Mengambil data Dosen Pengampu MK...</p>
     </div>
+
     <!-- ERROR -->
     <div id="errorBox" class="hidden bg-rose-50 border border-rose-200 text-rose-800 rounded-xl p-6">
       <h2 class="font-bold text-base mb-1">Gagal Memuat Data Dosen</h2>
@@ -88,18 +90,14 @@
         Coba Lagi
       </button>
     </div>
+
     <!-- KONTEN UTAMA -->
     <div id="contentBox" class="hidden space-y-6">
-      <!-- INFO DEDUPLIKASI OTOMATIS -->
-      <div id="dedupBanner" class="hidden bg-blue-50 border border-blue-200 text-blue-900 rounded-xl px-4 py-2.5 text-xs flex flex-wrap items-center gap-2">
-        <span class="w-2 h-2 rounded-full bg-blue-700 shrink-0"></span>
-        <span id="dedupBannerText"></span>
-      </div>
       <!-- 4 KARTU KPI -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
           <div class="flex items-center justify-between gap-2">
-            <p class="text-xs font-semibold uppercase text-slate-400">Total Dosen Unik</p>
+            <p class="text-xs font-semibold uppercase text-slate-400">Total Dosen Pengampu</p>
             <span class="badge-mode text-[10px] font-semibold bg-blue-50 text-blue-800 px-2 py-0.5 rounded-full whitespace-nowrap">-</span>
           </div>
           <p id="kpiTotal" class="text-2xl font-bold text-blue-950 mt-1">-</p>
@@ -130,6 +128,7 @@
           <p id="kpiDlbSub" class="text-xs text-slate-500 mt-1">-</p>
         </div>
       </div>
+
       <!-- GRAFIK BARIS 1 -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <!-- KIRI: KOMPOSISI JABATAN FUNGSIONAL -->
@@ -162,6 +161,7 @@
           <div id="statusSummaryList" class="mt-3 pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs"></div>
         </div>
       </div>
+
       <!-- PANEL SOROTAN PERUBAHAN YOY -->
       <div id="diffPanel" class="hidden bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
@@ -186,10 +186,11 @@
           </div>
           <div id="diffListWrap" class="max-h-72 overflow-y-auto border border-slate-100 rounded-lg divide-y divide-slate-100"></div>
           <p class="text-[11px] text-slate-400">
-            Catatan: perbandingan lintas tahun dicocokkan berdasarkan <b>kode dosen unik</b>, bukan kemiripan nama — sehingga dosen yang berganti kode status (mis. dari DLB ke Dosen Aktif) akan terbaca di tab keluar &amp; masuk.
+            Catatan: perbandingan lintas tahun dicocokkan berdasarkan <b>kode dosen</b>, bukan kemiripan nama — sehingga dosen yang berganti kode status (mis. dari DLB ke Dosen Aktif) akan terbaca di tab keluar &amp; masuk.
           </p>
         </div>
       </div>
+
       <!-- TABEL DIREKTORI DOSEN -->
       <div id="tableSection" class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
@@ -227,6 +228,7 @@
       </div>
     </div>
   </div>
+
   <script>
     // ------------------------------------------------------------------------
     // OPTIMASI KECEPATAN: Matikan animasi Chart.js & pasang cache SWR localStorage
@@ -836,28 +838,11 @@
       const modeBadge = isCompare ? `${PREV_YEAR} vs ${CURR_YEAR}` : targetYear;
       document.querySelectorAll(".badge-mode").forEach((el) => { el.textContent = modeBadge; });
 
-      // Banner deduplikasi otomatis
-      const dedupNotes = [];
-      const checkYears = isCompare ? [PREV_YEAR, CURR_YEAR] : [targetYear];
-      checkYears.forEach((y) => {
-        const meta = RAW.byYear[y];
-        if (meta && meta.duplicatesRemoved > 0) {
-          dedupNotes.push(`Sheet <b>${esc(y)}</b>: <b>${fmtNum(meta.rows.length)}</b> dosen unik dari ${fmtNum(meta.rawRows)} baris mentah (${fmtNum(meta.duplicatesRemoved)} duplikat dibersihkan otomatis)`);
-        }
-      });
-      const dedupBanner = document.getElementById("dedupBanner");
-      if (dedupNotes.length > 0) {
-        document.getElementById("dedupBannerText").innerHTML = dedupNotes.join(" &bull; ");
-        dedupBanner.classList.remove("hidden");
-      } else {
-        dedupBanner.classList.add("hidden");
-      }
-
       // 4 KARTU KPI
       document.getElementById("kpiTotal").textContent = fmtNum(currSum.total);
       document.getElementById("kpiTotalSub").innerHTML = prevSum
         ? renderDeltaHtml(currSum.total, prevSum.total, PREV_YEAR, true)
-        : `Data unik sheet ${esc(targetYear)}`;
+        : `Total dosen pengampu tahun ${esc(targetYear)}`;
 
       document.getElementById("kpiAktif").textContent = fmtNum(currSum.aktif);
       document.getElementById("kpiAktifSub").innerHTML = prevSum
@@ -1015,7 +1000,7 @@
         });
       } else {
         document.getElementById("badgeChartStatus").textContent = `Tahun ${targetYear}`;
-        document.getElementById("chartStatusSub").textContent = `Proporsi status dosen unik tahun ${targetYear}`;
+        document.getElementById("chartStatusSub").textContent = `Proporsi status dosen pengampu tahun ${targetYear}`;
         const nonZero = ketOrder.map((k, idx) => ({
           label: k,
           val: currSum.byKet[k] || 0,
@@ -1274,8 +1259,8 @@
         ? `Perbandingan Direktori Dosen (${PREV_YEAR} vs ${CURR_YEAR})`
         : `Direktori Dosen Pengampu MK — ${ACTIVE_MODE}`;
       const shownNote = rows.length < allRows.length
-        ? `Menampilkan ${fmtNum(rows.length)} baris pertama dari ${fmtNum(allRows.length)} hasil cocok (total ${fmtNum(totalUniverse)} kode unik)`
-        : `Menampilkan ${fmtNum(rows.length)} dari ${fmtNum(totalUniverse)} kode dosen unik`;
+        ? `Menampilkan ${fmtNum(rows.length)} baris pertama dari ${fmtNum(allRows.length)} hasil cocok (total ${fmtNum(totalUniverse)} dosen)`
+        : `Menampilkan ${fmtNum(rows.length)} dari ${fmtNum(totalUniverse)} dosen`;
       document.getElementById("lblCountDosen").textContent = shownNote;
 
       const thead = document.getElementById("theadDosen");
