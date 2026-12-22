@@ -1,0 +1,1486 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dosen Pengampu MK — SPS UNNES</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="config.js?v=20261221"></script>
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .sortable-th { cursor: pointer; user-select: none; }
+    .sortable-th:hover { background-color: #e2e8f0; }
+    .mode-btn.active {
+      background-color: #1e3a8a;
+      color: #ffffff;
+      border-color: #1e3a8a;
+    }
+    .diff-tab.active {
+      background-color: #1e3a8a;
+      color: #ffffff;
+      border-color: #1e3a8a;
+    }
+    .legend-pill.is-hidden {
+      opacity: 0.4;
+      text-decoration: line-through;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 p-4 sm:p-6">
+
+  <div class="max-w-7xl mx-auto space-y-6">
+    <!-- BAR HEADER & FILTER -->
+    <div class="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="font-bold text-base sm:text-lg text-slate-800">Dosen Pengampu Mata Kuliah SPS</h2>
+          <p id="lastUpdated" class="text-xs text-slate-500 mt-0.5">Memuat pembaruan data...</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- SEGMENTED TOGGLE TAHUN / MODE (diisi otomatis dari sheet) -->
+          <div id="modeButtons" class="inline-flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200"></div>
+
+          <button onclick="exportDosenCSV()" class="bg-emerald-700 hover:bg-emerald-600 text-white text-xs sm:text-sm font-medium px-3.5 py-1.5 rounded-lg transition whitespace-nowrap">
+            Ekspor CSV
+          </button>
+        </div>
+      </div>
+
+      <!-- FILTER STATUS, JABATAN & YOY -->
+      <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 text-xs">
+        <span class="text-slate-500 font-semibold mr-1">Filter:</span>
+
+        <select id="filterKet" onchange="renderAll()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-900">
+          <option value="ALL">Semua Status Dosen</option>
+        </select>
+
+        <select id="filterJab" onchange="renderAll()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-900">
+          <option value="ALL">Semua Jabatan</option>
+        </select>
+
+        <select id="filterYoY" onchange="renderTable()" class="hidden border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-900">
+          <option value="ALL">Semua Status YoY</option>
+          <option value="tetap">Tetap</option>
+          <option value="baru">Baru di Tahun Terbaru</option>
+          <option value="promosi">Promosi Jabatan</option>
+          <option value="dilengkapi">Data Dilengkapi</option>
+          <option value="berubah">Perubahan Status / Lainnya</option>
+          <option value="keluar" id="optYoYKeluar">Tidak Tercatat Lagi</option>
+        </select>
+
+        <button id="btnResetFilter" onclick="resetFilters()" class="hidden bg-white hover:bg-slate-100 border border-slate-300 text-slate-600 px-2.5 py-1.5 rounded-lg transition font-medium">
+          Reset Filter
+        </button>
+
+        <span id="filterActiveBadge" class="hidden sm:ml-auto text-[11px] font-semibold bg-amber-100 text-amber-800 px-2.5 py-1 rounded-full">
+          Filter Aktif
+        </span>
+      </div>
+    </div>
+
+    <!-- LOADING -->
+    <div id="loadingBox" class="bg-white rounded-xl border border-slate-200 p-10 text-center shadow-sm">
+      <div class="inline-block w-8 h-8 border-4 border-blue-900 border-t-transparent rounded-full animate-spin mb-3"></div>
+      <p class="text-slate-600 font-medium">Mengambil data Dosen Pengampu MK...</p>
+    </div>
+
+    <!-- ERROR -->
+    <div id="errorBox" class="hidden bg-rose-50 border border-rose-200 text-rose-800 rounded-xl p-6">
+      <h2 class="font-bold text-base mb-1">Gagal Memuat Data Dosen</h2>
+      <p id="errorMessage" class="text-sm"></p>
+      <p class="text-xs text-rose-700/80 mt-1">Pastikan modul <b>dosen</b> sudah ditambahkan dan di-deploy ulang pada <b>Code.gs</b>.</p>
+      <button onclick="loadData(true)" class="mt-3 text-xs bg-rose-700 text-white px-4 py-2 rounded-lg hover:bg-rose-600">
+        Coba Lagi
+      </button>
+    </div>
+
+    <!-- KONTEN UTAMA -->
+    <div id="contentBox" class="hidden space-y-6">
+
+      <!-- INFO DEDUPLIKASI OTOMATIS -->
+      <div id="dedupBanner" class="hidden bg-blue-50 border border-blue-200 text-blue-900 rounded-xl px-4 py-2.5 text-xs flex flex-wrap items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-blue-700 shrink-0"></span>
+        <span id="dedupBannerText"></span>
+      </div>
+
+      <!-- 4 KARTU KPI -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-xs font-semibold uppercase text-slate-400">Total Dosen Unik</p>
+            <span class="badge-mode text-[10px] font-semibold bg-blue-50 text-blue-800 px-2 py-0.5 rounded-full whitespace-nowrap">-</span>
+          </div>
+          <p id="kpiTotal" class="text-2xl font-bold text-blue-950 mt-1">-</p>
+          <p id="kpiTotalSub" class="text-xs text-slate-500 mt-1">-</p>
+        </div>
+
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-xs font-semibold uppercase text-slate-400">Dosen Aktif</p>
+            <span class="badge-mode text-[10px] font-semibold bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full whitespace-nowrap">-</span>
+          </div>
+          <p id="kpiAktif" class="text-2xl font-bold text-emerald-700 mt-1">-</p>
+          <p id="kpiAktifSub" class="text-xs text-slate-500 mt-1">-</p>
+        </div>
+
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-xs font-semibold uppercase text-slate-400">Guru Besar / Profesor</p>
+            <span class="badge-mode text-[10px] font-semibold bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full whitespace-nowrap">-</span>
+          </div>
+          <p id="kpiProf" class="text-2xl font-bold text-blue-800 mt-1">-</p>
+          <p id="kpiProfSub" class="text-xs text-slate-500 mt-1">-</p>
+        </div>
+
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-xs font-semibold uppercase text-slate-400">Dosen Luar Biasa</p>
+            <span class="badge-mode text-[10px] font-semibold bg-amber-50 text-amber-700 px-2 py-0.5 rounded-full whitespace-nowrap">-</span>
+          </div>
+          <p id="kpiDlb" class="text-2xl font-bold text-amber-600 mt-1">-</p>
+          <p id="kpiDlbSub" class="text-xs text-slate-500 mt-1">-</p>
+        </div>
+      </div>
+
+      <!-- GRAFIK BARIS 1 -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- KIRI: KOMPOSISI JABATAN FUNGSIONAL -->
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
+            <div>
+              <h3 class="font-bold text-slate-800">Komposisi Jabatan Fungsional</h3>
+              <p id="chartJabSub" class="text-xs text-slate-400 mt-0.5">-</p>
+            </div>
+            <span id="badgeChartJab" class="text-[10px] font-semibold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full whitespace-nowrap">-</span>
+          </div>
+
+          <!-- LEGENDA INTERAKTIF -->
+          <div id="jabLegendWrap" class="flex flex-wrap items-center gap-x-4 gap-y-1.5 pb-2.5 mb-2 border-b border-slate-100 text-xs text-slate-600 select-none"></div>
+
+          <div class="h-[310px]">
+            <canvas id="chartJabatan"></canvas>
+          </div>
+        </div>
+
+        <!-- KANAN: KOMPOSISI STATUS DOSEN -->
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
+            <div>
+              <h3 class="font-bold text-slate-800">Komposisi Status Dosen</h3>
+              <p id="chartStatusSub" class="text-xs text-slate-400 mt-0.5">-</p>
+            </div>
+            <span id="badgeChartStatus" class="text-[10px] font-semibold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full whitespace-nowrap">-</span>
+          </div>
+
+          <div class="h-[245px]">
+            <canvas id="chartStatus"></canvas>
+          </div>
+          <div id="statusSummaryList" class="mt-3 pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs"></div>
+        </div>
+      </div>
+
+      <!-- PANEL SOROTAN PERUBAHAN YOY -->
+      <div id="diffPanel" class="hidden bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 id="diffPanelTitle" class="font-bold text-slate-800">Sorotan Perubahan 2025 → 2026</h3>
+            <p id="diffPanelSub" class="text-xs text-slate-500 mt-0.5">-</p>
+          </div>
+          <button type="button" onclick="toggleDiffPanelBody()" id="btnToggleDiff" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium px-3 py-1.5 rounded-lg transition">
+            Sembunyikan
+          </button>
+        </div>
+
+        <div id="diffPanelBody" class="p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" onclick="setDiffTab('added')" id="diffTabAdded" class="diff-tab text-xs border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 px-3 py-1.5 rounded-full font-medium transition"></button>
+              <button type="button" onclick="setDiffTab('removed')" id="diffTabRemoved" class="diff-tab text-xs border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 px-3 py-1.5 rounded-full font-medium transition"></button>
+              <button type="button" onclick="setDiffTab('changed')" id="diffTabChanged" class="diff-tab text-xs border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 px-3 py-1.5 rounded-full font-medium transition"></button>
+            </div>
+            <button type="button" onclick="jumpToTableFromDiff()" class="text-xs text-blue-800 hover:text-blue-950 font-semibold hover:underline">
+              Tampilkan di Tabel ↓
+            </button>
+          </div>
+
+          <div id="diffListWrap" class="max-h-72 overflow-y-auto border border-slate-100 rounded-lg divide-y divide-slate-100"></div>
+
+          <p class="text-[11px] text-slate-400">
+            Catatan: perbandingan lintas tahun dicocokkan berdasarkan <b>kode dosen unik</b>, bukan kemiripan nama — sehingga dosen yang berganti kode status (mis. dari DLB ke Dosen Aktif) akan terbaca di tab keluar &amp; masuk.
+          </p>
+        </div>
+      </div>
+
+      <!-- TABEL DIREKTORI DOSEN -->
+      <div id="tableSection" class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 id="tableTitle" class="font-bold text-slate-800">Direktori Dosen Pengampu MK</h3>
+              <span id="badgeTableMode" class="text-[10px] font-semibold bg-blue-50 text-blue-800 px-2 py-0.5 rounded-full whitespace-nowrap">-</span>
+            </div>
+            <p id="lblCountDosen" class="text-xs text-slate-500 mt-0.5">-</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <input
+              id="searchDosen"
+              oninput="renderTable()"
+              type="text"
+              placeholder="Cari nama / kode / jabatan..."
+              class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm w-full sm:w-64 focus:outline-none focus:ring-2 focus:ring-blue-900"
+            />
+            <select id="pageLimit" onchange="renderTable()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-900">
+              <option value="ALL">Semua Baris</option>
+              <option value="50">50 Baris</option>
+              <option value="25">25 Baris</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs sm:text-sm text-left min-w-[700px]">
+            <thead id="theadDosen" class="bg-slate-100 text-slate-600 text-[11px] uppercase"></thead>
+            <tbody id="tbodyDosen" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+
+        <p id="tableFootNote" class="px-4 py-2.5 text-[11px] text-slate-400 border-t border-slate-100">
+          Klik judul kolom untuk mengurutkan tabel. Seluruh hasil ekspor CSV otomatis dikutip agar tanda koma pada gelar akademik tidak memecah kolom saat dibuka di Excel.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ------------------------------------------------------------------------
+    // OPTIMASI KECEPATAN: Matikan animasi Chart.js & pasang cache SWR localStorage
+    // ------------------------------------------------------------------------
+    if (window.Chart) {
+      Chart.defaults.animation = false;
+      if (Chart.defaults.transitions && Chart.defaults.transitions.active && Chart.defaults.transitions.active.animation) {
+        Chart.defaults.transitions.active.animation.duration = 0;
+      }
+    }
+
+    const SPS_CACHE_PREFIX = "sps_swr_v1_";
+    const SPS_CACHE_TTL_MS = 30 * 60 * 1000; // 30 menit
+
+    function hasCachedModul(modul) {
+      try {
+        const raw = localStorage.getItem(SPS_CACHE_PREFIX + modul);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        return Boolean(parsed && parsed.res && parsed.res.data);
+      } catch (_) {
+        return false;
+      }
+    }
+
+    (function installSwrCache() {
+      if (!window.SPS || typeof SPS.fetchModul !== "function" || SPS._swrPatched) return;
+      const origFetch = SPS.fetchModul.bind(SPS);
+      const inFlight = new Map();
+
+      function saveCache(key, res) {
+        if (!res || !res.data) return;
+        try {
+          localStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), res }));
+        } catch (_) {}
+      }
+
+      function fetchAndStore(modul, key) {
+        if (inFlight.has(modul)) return inFlight.get(modul);
+        const p = origFetch(modul)
+          .then((res) => {
+            saveCache(key, res);
+            return res;
+          })
+          .finally(() => {
+            inFlight.delete(modul);
+          });
+        inFlight.set(modul, p);
+        return p;
+      }
+
+      SPS.fetchModul = async function (modul, opts) {
+        const force = Boolean(opts && opts.force);
+        const key = SPS_CACHE_PREFIX + modul;
+        if (!force) {
+          try {
+            const raw = localStorage.getItem(key);
+            if (raw) {
+              const cached = JSON.parse(raw);
+              if (cached && cached.res && cached.res.data) {
+                if (Date.now() - (cached.savedAt || 0) >= SPS_CACHE_TTL_MS) {
+                  fetchAndStore(modul, key).catch(() => {});
+                }
+                return cached.res;
+              }
+            }
+          } catch (_) {}
+        }
+        return fetchAndStore(modul, key);
+      };
+      SPS._swrPatched = true;
+    })();
+
+    // ------------------------------------------------------------------------
+    // KONSTANTA & HELPER AMAN
+    // ------------------------------------------------------------------------
+    const JABATAN_ORDER = ["Profesor", "Lektor Kepala", "Lektor", "Asisten Ahli", "Tenaga Pengajar", ""];
+    const JABATAN_RANK = {
+      "": 0,
+      "Tenaga Pengajar": 1,
+      "Asisten Ahli": 2,
+      "Lektor": 3,
+      "Lektor Kepala": 4,
+      "Profesor": 5
+    };
+    const KET_ORDER = ["Dosen Aktif", "Dosen Luar Biasa", "Dosen Luar Biasa/LN"];
+
+    const JABATAN_BADGE = {
+      "Profesor": "bg-blue-900 text-white",
+      "Lektor Kepala": "bg-blue-100 text-blue-900",
+      "Lektor": "bg-emerald-100 text-emerald-800",
+      "Asisten Ahli": "bg-sky-100 text-sky-800",
+      "Tenaga Pengajar": "bg-indigo-100 text-indigo-800",
+      "": "bg-slate-100 text-slate-500"
+    };
+
+    const KET_BADGE = {
+      "Dosen Aktif": "bg-emerald-50 text-emerald-700 border border-emerald-200",
+      "Dosen Luar Biasa": "bg-amber-50 text-amber-800 border border-amber-200",
+      "Dosen Luar Biasa/LN": "bg-violet-50 text-violet-800 border border-violet-200"
+    };
+
+    const KET_COLOR = {
+      "Dosen Aktif": "#10b981",
+      "Dosen Luar Biasa": "#f59e0b",
+      "Dosen Luar Biasa/LN": "#6366f1"
+    };
+
+    const YOY_META = {
+      tetap:      { label: "Tetap",           cls: "bg-slate-100 text-slate-600",       rank: 5 },
+      baru:       { label: "Baru",            cls: "bg-emerald-100 text-emerald-800",   rank: 1 },
+      promosi:    { label: "Promosi",         cls: "bg-blue-900 text-white",            rank: 0 },
+      dilengkapi: { label: "Data Dilengkapi", cls: "bg-sky-100 text-sky-800",           rank: 2 },
+      berubah:    { label: "Berubah",         cls: "bg-amber-100 text-amber-800",       rank: 3 },
+      keluar:     { label: "Keluar",          cls: "bg-rose-100 text-rose-700",         rank: 4 }
+    };
+
+    let RAW = null;
+    let YEARS = [];
+    let PREV_YEAR = null;
+    let CURR_YEAR = null;
+    let ACTIVE_MODE = ""; // string tahun (mis. "2026") atau "COMPARE"
+    let DIFF = null;
+    let ACTIVE_DIFF_TAB = "added";
+    let diffPanelOpen = true;
+    let sortState = { key: "nama", dir: "asc" };
+    let jabSeriesHidden = [false, false];
+    let loadSeq = 0;
+    const CHARTS = {};
+
+    function esc(v) {
+      if (window.SPS && typeof SPS.escapeHtml === "function") return SPS.escapeHtml(v);
+      return String(v == null ? "" : v)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function fmtNum(v) {
+      if (window.SPS && typeof SPS.fmtNum === "function") return SPS.fmtNum(v);
+      return (Number(v) || 0).toLocaleString("id-ID");
+    }
+
+    function normText(v) {
+      return String(v == null ? "" : v)
+        .replace(/[\u00a0\s]+/g, " ")
+        .replace(/\b(Prof\.\s*){2,}/gi, "Prof. ")
+        .trim();
+    }
+
+    function cleanJab(v) {
+      const s = normText(v);
+      if (!s || s === "-" || s.toLowerCase() === "belum diisi") return "";
+      return s;
+    }
+
+    function labelJab(v) {
+      return v ? v : "Belum Diisi";
+    }
+
+    function jabRank(v) {
+      return Object.prototype.hasOwnProperty.call(JABATAN_RANK, v) ? JABATAN_RANK[v] : 0;
+    }
+
+    function fmtPct(num, denom) {
+      const d = Number(denom);
+      if (!Number.isFinite(d) || d <= 0) return "0,0%";
+      return (((Number(num) || 0) / d) * 100).toFixed(1).replace(".", ",") + "%";
+    }
+
+    function renderDeltaHtml(curr, prev, refYear, showPct) {
+      const c = Number(curr) || 0;
+      const p = Number(prev) || 0;
+      const diff = c - p;
+      const pctTxt = (showPct && p > 0)
+        ? ` (${diff >= 0 ? "+" : ""}${((diff / p) * 100).toFixed(1).replace(".", ",")}%)`
+        : "";
+      if (diff > 0) return `<span class="text-emerald-700 font-semibold">+${fmtNum(diff)}${pctTxt}</span> vs ${esc(refYear)}`;
+      if (diff < 0) return `<span class="text-rose-600 font-semibold">${fmtNum(diff)}${pctTxt}</span> vs ${esc(refYear)}`;
+      return `<span class="text-slate-500 font-semibold">Tetap (0)</span> vs ${esc(refYear)}`;
+    }
+
+    function highlightHtml(text, rawQuery) {
+      const s = String(text == null ? "" : text);
+      const q = normText(rawQuery);
+      if (!q) return esc(s);
+      const escapedQ = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const re = new RegExp(escapedQ, "gi");
+      let out = "";
+      let lastIdx = 0;
+      let m;
+      while ((m = re.exec(s)) !== null) {
+        if (m.index > lastIdx) out += esc(s.slice(lastIdx, m.index));
+        out += `<mark class="bg-amber-200/80 text-slate-900 rounded px-0.5">${esc(m[0])}</mark>`;
+        lastIdx = re.lastIndex;
+        if (m[0].length === 0) re.lastIndex++;
+      }
+      if (lastIdx < s.length) out += esc(s.slice(lastIdx));
+      return out;
+    }
+
+    function isDlb(ket) {
+      return String(ket || "").toLowerCase().includes("luar biasa");
+    }
+
+    // Plugin label angka di ujung batang horizontal
+    const jabBarLabelPlugin = {
+      id: "jabBarLabel",
+      afterDatasetsDraw(chart) {
+        const { ctx } = chart;
+        ctx.save();
+        ctx.font = "600 11px Inter, system-ui, -apple-system, sans-serif";
+        ctx.fillStyle = "#334155";
+        ctx.textBaseline = "middle";
+        ctx.textAlign = "left";
+
+        chart.data.datasets.forEach((ds, dsIndex) => {
+          const meta = chart.getDatasetMeta(dsIndex);
+          if (!meta || !chart.isDatasetVisible(dsIndex) || !Array.isArray(meta.data)) return;
+          meta.data.forEach((bar, index) => {
+            const val = Number(ds.data[index]);
+            if (!Number.isFinite(val) || val <= 0) return;
+            ctx.fillText(fmtNum(val), bar.x + 5, bar.y);
+          });
+        });
+
+        ctx.restore();
+      }
+    };
+
+    function makeChart(id, config) {
+      if (CHARTS[id]) CHARTS[id].destroy();
+      const ctx = document.getElementById(id).getContext("2d");
+      CHARTS[id] = new Chart(ctx, config);
+    }
+
+    window.addEventListener("message", (ev) => {
+      if (ev.data && ev.data.type === "sps:activated") {
+        Object.values(CHARTS).forEach((c) => {
+          if (c && typeof c.resize === "function") c.resize();
+        });
+      }
+    });
+
+    document.addEventListener("DOMContentLoaded", () => loadData(false));
+
+    // ------------------------------------------------------------------------
+    // NORMALISASI & PERHITUNGAN DIFF LINTAS TAHUN
+    // ------------------------------------------------------------------------
+    function normalizeDataset(data) {
+      const years = [...new Set((data.years || Object.keys(data.byYear || {})).map(String))]
+        .sort((a, b) => Number(a) - Number(b));
+      const byYear = {};
+
+      years.forEach((y) => {
+        const entry = (data.byYear && data.byYear[y]) || {};
+        const rawList = Array.isArray(entry.rows) ? entry.rows : [];
+        const seen = new Set();
+        const rows = [];
+        let localDup = 0;
+
+        rawList.forEach((r) => {
+          const kode = normText(r.kode);
+          const nama = normText(r.nama);
+          if (!kode && !nama) return;
+          const dk = kode && kode !== "-" ? kode : "__NAMA__" + nama.toLowerCase();
+          if (seen.has(dk)) {
+            localDup++;
+            return;
+          }
+          seen.add(dk);
+          rows.push({
+            kode: kode || "-",
+            nama: nama || "-",
+            keterangan: normText(r.keterangan) || "Tidak Diketahui",
+            jabatan: cleanJab(r.jabatan)
+          });
+        });
+
+        rows.sort((a, b) => a.nama.localeCompare(b.nama, "id"));
+
+        byYear[y] = {
+          rawRows: Number(entry.rawRows) || (rawList.length),
+          duplicatesRemoved: Number(entry.duplicatesRemoved) || localDup,
+          rows
+        };
+      });
+
+      return { years, byYear };
+    }
+
+    function computeDiff(prevRows, currRows) {
+      const prevMap = new Map();
+      const currMap = new Map();
+      prevRows.forEach((r) => prevMap.set(r.kode, r));
+      currRows.forEach((r) => currMap.set(r.kode, r));
+
+      const added = [];
+      const removed = [];
+      const changed = [];
+      const statusByKode = new Map();
+      const compareRows = [];
+
+      currRows.forEach((c) => {
+        const p = prevMap.get(c.kode);
+        if (!p) {
+          added.push(c);
+          statusByKode.set(c.kode, "baru");
+          compareRows.push({
+            kode: c.kode,
+            nama: c.nama,
+            ketPrev: "",
+            jabPrev: null,
+            ketCurr: c.keterangan,
+            jabCurr: c.jabatan,
+            statusKey: "baru",
+            statusLabel: YOY_META.baru.label
+          });
+          return;
+        }
+
+        const ketChanged = p.keterangan !== c.keterangan;
+        const jabChanged = p.jabatan !== c.jabatan;
+
+        if (!ketChanged && !jabChanged) {
+          statusByKode.set(c.kode, "tetap");
+          compareRows.push({
+            kode: c.kode,
+            nama: c.nama,
+            ketPrev: p.keterangan,
+            jabPrev: p.jabatan,
+            ketCurr: c.keterangan,
+            jabCurr: c.jabatan,
+            statusKey: "tetap",
+            statusLabel: YOY_META.tetap.label
+          });
+          return;
+        }
+
+        const rPrev = jabRank(p.jabatan);
+        const rCurr = jabRank(c.jabatan);
+        const tags = [];
+        let statusKey = "berubah";
+
+        if (jabChanged) {
+          if (rPrev > 0 && rCurr > rPrev) {
+            statusKey = "promosi";
+            tags.push("Promosi Jabatan");
+          } else if (rPrev === 0 && rCurr > 0) {
+            statusKey = "dilengkapi";
+            tags.push("Data Dilengkapi");
+          } else {
+            tags.push("Perubahan Jabatan");
+          }
+        }
+        if (ketChanged) {
+          tags.push("Perubahan Status");
+        }
+
+        statusByKode.set(c.kode, statusKey);
+        changed.push({
+          kode: c.kode,
+          nama: c.nama,
+          ketPrev: p.keterangan,
+          jabPrev: p.jabatan,
+          ketCurr: c.keterangan,
+          jabCurr: c.jabatan,
+          ketChanged,
+          jabChanged,
+          statusKey,
+          tags
+        });
+        compareRows.push({
+          kode: c.kode,
+          nama: c.nama,
+          ketPrev: p.keterangan,
+          jabPrev: p.jabatan,
+          ketCurr: c.keterangan,
+          jabCurr: c.jabatan,
+          statusKey,
+          statusLabel: YOY_META[statusKey].label
+        });
+      });
+
+      prevRows.forEach((p) => {
+        if (!currMap.has(p.kode)) {
+          removed.push(p);
+          compareRows.push({
+            kode: p.kode,
+            nama: p.nama,
+            ketPrev: p.keterangan,
+            jabPrev: p.jabatan,
+            ketCurr: "",
+            jabCurr: null,
+            statusKey: "keluar",
+            statusLabel: YOY_META.keluar.label
+          });
+        }
+      });
+
+      changed.sort((a, b) => {
+        const ra = YOY_META[a.statusKey].rank;
+        const rb = YOY_META[b.statusKey].rank;
+        if (ra !== rb) return ra - rb;
+        return a.nama.localeCompare(b.nama, "id");
+      });
+
+      return { added, removed, changed, statusByKode, compareRows };
+    }
+
+    // ------------------------------------------------------------------------
+    // PEMUATAN DATA
+    // ------------------------------------------------------------------------
+    async function loadData(force = false) {
+      const mySeq = ++loadSeq;
+      const showSpinner = force || !hasCachedModul("dosen");
+      if (showSpinner) {
+        document.getElementById("loadingBox").classList.remove("hidden");
+        document.getElementById("contentBox").classList.add("hidden");
+      }
+      document.getElementById("errorBox").classList.add("hidden");
+
+      try {
+        const res = await SPS.fetchModul("dosen", { force });
+        if (mySeq !== loadSeq) return;
+
+        if (!res || !res.data) {
+          throw new Error("Respons API modul dosen kosong.");
+        }
+
+        RAW = normalizeDataset(res.data);
+        YEARS = RAW.years;
+        if (!YEARS.length) {
+          throw new Error("Tidak ada data tahun pada respons modul dosen.");
+        }
+
+        CURR_YEAR = YEARS[YEARS.length - 1];
+        PREV_YEAR = YEARS.length >= 2 ? YEARS[YEARS.length - 2] : null;
+        ACTIVE_MODE = CURR_YEAR;
+
+        if (PREV_YEAR) {
+          DIFF = computeDiff(RAW.byYear[PREV_YEAR].rows, RAW.byYear[CURR_YEAR].rows);
+        } else {
+          DIFF = null;
+        }
+
+        document.getElementById("lastUpdated").textContent = "Pembaruan data: " + (res.generatedAt || "-");
+
+        initControls();
+        document.getElementById("loadingBox").classList.add("hidden");
+        document.getElementById("contentBox").classList.remove("hidden");
+        renderAll();
+      } catch (err) {
+        if (mySeq !== loadSeq) return;
+        document.getElementById("loadingBox").classList.add("hidden");
+        document.getElementById("errorMessage").textContent = err.message || String(err);
+        document.getElementById("errorBox").classList.remove("hidden");
+      }
+    }
+
+    function initControls() {
+      // Tombol mode tahun (descending) + tombol Bandingkan
+      const wrap = document.getElementById("modeButtons");
+      const descYears = [...YEARS].reverse();
+      let btns = descYears.map((y) => `
+        <button type="button" data-mode="${esc(y)}" onclick="setMode('${esc(y)}')" class="mode-btn text-xs font-semibold px-3 py-1.5 rounded-md border border-transparent text-slate-600 hover:bg-white transition">
+          ${esc(y)}
+        </button>
+      `).join("");
+
+      if (PREV_YEAR) {
+        btns += `
+          <button type="button" data-mode="COMPARE" onclick="setMode('COMPARE')" class="mode-btn text-xs font-semibold px-3 py-1.5 rounded-md border border-transparent text-slate-600 hover:bg-white transition whitespace-nowrap">
+            Bandingkan ${esc(PREV_YEAR)} vs ${esc(CURR_YEAR)}
+          </button>
+        `;
+        document.getElementById("optYoYKeluar").textContent = `Tidak Tercatat di ${CURR_YEAR}`;
+      }
+      wrap.innerHTML = btns;
+
+      // Isi opsi filter status & jabatan secara dinamis
+      const allKetSet = new Set();
+      const allJabSet = new Set();
+      YEARS.forEach((y) => {
+        RAW.byYear[y].rows.forEach((r) => {
+          allKetSet.add(r.keterangan);
+          allJabSet.add(r.jabatan);
+        });
+      });
+
+      const ketList = [
+        ...KET_ORDER.filter((k) => allKetSet.has(k)),
+        ...[...allKetSet].filter((k) => !KET_ORDER.includes(k)).sort((a, b) => a.localeCompare(b, "id"))
+      ];
+      document.getElementById("filterKet").innerHTML =
+        `<option value="ALL">Semua Status Dosen</option>` +
+        ketList.map((k) => `<option value="${esc(k)}">${esc(k)}</option>`).join("");
+
+      const jabList = [
+        ...JABATAN_ORDER.filter((j) => allJabSet.has(j)),
+        ...[...allJabSet].filter((j) => !JABATAN_ORDER.includes(j)).sort((a, b) => a.localeCompare(b, "id"))
+      ];
+      document.getElementById("filterJab").innerHTML =
+        `<option value="ALL">Semua Jabatan</option>` +
+        jabList.map((j) => {
+          const val = j === "" ? "__EMPTY__" : j;
+          return `<option value="${esc(val)}">${esc(labelJab(j))}</option>`;
+        }).join("");
+    }
+
+    function setMode(mode) {
+      ACTIVE_MODE = mode;
+      jabSeriesHidden = [false, false];
+      const yoyEl = document.getElementById("filterYoY");
+      if (mode !== "COMPARE" && yoyEl.value === "keluar") {
+        yoyEl.value = "ALL";
+      }
+      // Pastikan key sort valid saat berpindah mode
+      if (mode === "COMPARE" && (sortState.key === "keterangan" || sortState.key === "jabatan")) {
+        sortState = { key: "statusKey", dir: "asc" };
+      } else if (mode !== "COMPARE" && (sortState.key === "ketPrev" || sortState.key === "jabPrev" || sortState.key === "ketCurr" || sortState.key === "jabCurr")) {
+        sortState = { key: "nama", dir: "asc" };
+      }
+      renderAll();
+    }
+
+    function resetFilters() {
+      document.getElementById("filterKet").value = "ALL";
+      document.getElementById("filterJab").value = "ALL";
+      document.getElementById("filterYoY").value = "ALL";
+      document.getElementById("searchDosen").value = "";
+      renderAll();
+    }
+
+    function matchesKetJab(ket, jab, filterKet, filterJab) {
+      if (filterKet !== "ALL" && ket !== filterKet) return false;
+      if (filterJab !== "ALL") {
+        if (filterJab === "__EMPTY__") {
+          if (jab !== "") return false;
+        } else if (jab !== filterJab) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    function getFilteredYearRows(year) {
+      if (!RAW || !RAW.byYear[year]) return [];
+      const fKet = document.getElementById("filterKet").value;
+      const fJab = document.getElementById("filterJab").value;
+      return RAW.byYear[year].rows.filter((r) => matchesKetJab(r.keterangan, r.jabatan, fKet, fJab));
+    }
+
+    function calcSummary(rows) {
+      const total = rows.length;
+      let aktif = 0;
+      let dlb = 0;
+      let dlbLn = 0;
+      let prof = 0;
+      let profAktif = 0;
+      let profDlb = 0;
+      const byKet = {};
+      const byJab = {};
+
+      rows.forEach((r) => {
+        byKet[r.keterangan] = (byKet[r.keterangan] || 0) + 1;
+        byJab[r.jabatan] = (byJab[r.jabatan] || 0) + 1;
+
+        if (r.keterangan === "Dosen Aktif") aktif++;
+        else if (isDlb(r.keterangan)) {
+          if (r.keterangan.toLowerCase().includes("/ln")) dlbLn++;
+          else dlb++;
+        }
+
+        if (r.jabatan === "Profesor") {
+          prof++;
+          if (r.keterangan === "Dosen Aktif") profAktif++;
+          else profDlb++;
+        }
+      });
+
+      return { total, aktif, dlb, dlbLn, dlbTotal: dlb + dlbLn, prof, profAktif, profDlb, byKet, byJab };
+    }
+
+    function getActiveJabOrder(prevSum, currSum) {
+      const set = new Set([
+        ...Object.keys(currSum.byJab || {}),
+        ...Object.keys((prevSum && prevSum.byJab) || {})
+      ]);
+      const extra = [...set].filter((j) => !JABATAN_ORDER.includes(j)).sort((a, b) => a.localeCompare(b, "id"));
+      return [...JABATAN_ORDER, ...extra];
+    }
+
+    function getActiveKetOrder(prevSum, currSum) {
+      const set = new Set([
+        ...Object.keys(currSum.byKet || {}),
+        ...Object.keys((prevSum && prevSum.byKet) || {})
+      ]);
+      const extra = [...set].filter((k) => !KET_ORDER.includes(k)).sort((a, b) => a.localeCompare(b, "id"));
+      return [...KET_ORDER.filter((k) => set.has(k) || k === "Dosen Aktif" || k === "Dosen Luar Biasa" || k === "Dosen Luar Biasa/LN"), ...extra];
+    }
+
+    // ------------------------------------------------------------------------
+    // RENDER UTAMA
+    // ------------------------------------------------------------------------
+    function renderAll() {
+      if (!RAW) return;
+
+      const fKet = document.getElementById("filterKet").value;
+      const fJab = document.getElementById("filterJab").value;
+      const fYoY = document.getElementById("filterYoY").value;
+      const isFiltered = fKet !== "ALL" || fJab !== "ALL" || fYoY !== "ALL";
+
+      document.getElementById("btnResetFilter").classList.toggle("hidden", !isFiltered);
+      document.getElementById("filterActiveBadge").classList.toggle("hidden", !isFiltered);
+
+      document.querySelectorAll(".mode-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.getAttribute("data-mode") === ACTIVE_MODE);
+      });
+
+      const showYoYFilter = Boolean(DIFF && (ACTIVE_MODE === CURR_YEAR || ACTIVE_MODE === "COMPARE"));
+      document.getElementById("filterYoY").classList.toggle("hidden", !showYoYFilter);
+      document.getElementById("optYoYKeluar").classList.toggle("hidden", ACTIVE_MODE !== "COMPARE");
+
+      const isCompare = ACTIVE_MODE === "COMPARE" && Boolean(PREV_YEAR);
+      const targetYear = isCompare ? CURR_YEAR : ACTIVE_MODE;
+      const showPrevRef = Boolean(PREV_YEAR && (targetYear === CURR_YEAR));
+
+      const currRows = getFilteredYearRows(targetYear);
+      const prevRows = showPrevRef ? getFilteredYearRows(PREV_YEAR) : null;
+      const currSum = calcSummary(currRows);
+      const prevSum = prevRows ? calcSummary(prevRows) : null;
+
+      const modeBadge = isCompare ? `${PREV_YEAR} vs ${CURR_YEAR}` : targetYear;
+      document.querySelectorAll(".badge-mode").forEach((el) => { el.textContent = modeBadge; });
+
+      // Banner deduplikasi otomatis
+      const dedupNotes = [];
+      const checkYears = isCompare ? [PREV_YEAR, CURR_YEAR] : [targetYear];
+      checkYears.forEach((y) => {
+        const meta = RAW.byYear[y];
+        if (meta && meta.duplicatesRemoved > 0) {
+          dedupNotes.push(`Sheet <b>${esc(y)}</b>: <b>${fmtNum(meta.rows.length)}</b> dosen unik dari ${fmtNum(meta.rawRows)} baris mentah (${fmtNum(meta.duplicatesRemoved)} duplikat dibersihkan otomatis)`);
+        }
+      });
+      const dedupBanner = document.getElementById("dedupBanner");
+      if (dedupNotes.length > 0) {
+        document.getElementById("dedupBannerText").innerHTML = dedupNotes.join(" &bull; ");
+        dedupBanner.classList.remove("hidden");
+      } else {
+        dedupBanner.classList.add("hidden");
+      }
+
+      // 4 KARTU KPI
+      document.getElementById("kpiTotal").textContent = fmtNum(currSum.total);
+      document.getElementById("kpiTotalSub").innerHTML = prevSum
+        ? renderDeltaHtml(currSum.total, prevSum.total, PREV_YEAR, true)
+        : `Data unik sheet ${esc(targetYear)}`;
+
+      document.getElementById("kpiAktif").textContent = fmtNum(currSum.aktif);
+      document.getElementById("kpiAktifSub").innerHTML = prevSum
+        ? `${fmtPct(currSum.aktif, currSum.total)} &bull; ${renderDeltaHtml(currSum.aktif, prevSum.aktif, PREV_YEAR, false)}`
+        : `${fmtPct(currSum.aktif, currSum.total)} dari total ${esc(targetYear)}`;
+
+      document.getElementById("kpiProf").textContent = fmtNum(currSum.prof);
+      const profBreak = currSum.profDlb > 0
+        ? `(${currSum.profAktif} aktif, ${currSum.profDlb} DLB/LN)`
+        : `(${fmtPct(currSum.prof, currSum.total)})`;
+      document.getElementById("kpiProfSub").innerHTML = prevSum
+        ? `${profBreak} &bull; ${renderDeltaHtml(currSum.prof, prevSum.prof, PREV_YEAR, false)}`
+        : `${fmtPct(currSum.prof, currSum.total)} dari total ${esc(targetYear)}`;
+
+      document.getElementById("kpiDlb").textContent = fmtNum(currSum.dlbTotal);
+      document.getElementById("kpiDlbSub").innerHTML =
+        `${fmtNum(currSum.dlb)} DLB &bull; ${fmtNum(currSum.dlbLn)} DLB/LN` +
+        (prevSum ? ` &bull; ${renderDeltaHtml(currSum.dlbTotal, prevSum.dlbTotal, PREV_YEAR, false)}` : "");
+
+      // GRAFIK 1: JABATAN FUNGSIONAL
+      renderJabatanChart(targetYear, currSum, prevSum, isCompare);
+
+      // GRAFIK 2: STATUS DOSEN
+      renderStatusChart(targetYear, currSum, prevSum, isCompare);
+
+      // PANEL SOROTAN PERUBAHAN YOY
+      renderDiffPanel(showPrevRef);
+
+      // TABEL UTAMA
+      renderTable();
+    }
+
+    function toggleJabSeries(dsIdx) {
+      jabSeriesHidden[dsIdx] = !jabSeriesHidden[dsIdx];
+      syncJabLegend();
+      const chart = CHARTS["chartJabatan"];
+      if (chart) {
+        chart.setDatasetVisibility(dsIdx, !jabSeriesHidden[dsIdx]);
+        chart.update();
+      }
+    }
+
+    function syncJabLegend() {
+      jabSeriesHidden.forEach((isHid, i) => {
+        const btn = document.getElementById("jabLegBtn" + i);
+        if (!btn) return;
+        btn.classList.toggle("is-hidden", isHid);
+        btn.setAttribute("aria-pressed", String(!isHid));
+      });
+    }
+
+    function renderJabatanChart(targetYear, currSum, prevSum, isCompare) {
+      const hasComparison = Boolean(prevSum);
+      const order = getActiveJabOrder(prevSum, currSum);
+      const labels = order.map((j) => labelJab(j));
+
+      document.getElementById("badgeChartJab").textContent = hasComparison
+        ? `${PREV_YEAR} vs ${targetYear}`
+        : `Tahun ${targetYear}`;
+      document.getElementById("chartJabSub").textContent = hasComparison
+        ? `Perbandingan jumlah dosen per jabatan (${PREV_YEAR} vs ${targetYear})`
+        : `Distribusi jumlah dosen per jabatan tahun ${targetYear}`;
+
+      const legWrap = document.getElementById("jabLegendWrap");
+      if (hasComparison) {
+        legWrap.innerHTML = `
+          <button type="button" id="jabLegBtn0" onclick="toggleJabSeries(0)" aria-pressed="true" class="legend-pill inline-flex items-center gap-1.5 hover:text-slate-900 transition cursor-pointer">
+            <span class="w-3 h-3 rounded-sm bg-[#1e3a8a] shrink-0"></span>
+            <span class="font-medium">${esc(targetYear)}</span>
+          </button>
+          <button type="button" id="jabLegBtn1" onclick="toggleJabSeries(1)" aria-pressed="true" class="legend-pill inline-flex items-center gap-1.5 hover:text-slate-900 transition cursor-pointer">
+            <span class="w-3 h-3 rounded-sm bg-[#94a3b8] shrink-0"></span>
+            <span class="font-medium">${esc(PREV_YEAR)}</span>
+          </button>
+          <span class="text-[10px] text-slate-400 sm:ml-auto">Klik legenda untuk filter seri</span>
+        `;
+        legWrap.classList.remove("hidden");
+        syncJabLegend();
+      } else {
+        legWrap.innerHTML = "";
+        legWrap.classList.add("hidden");
+      }
+
+      const datasets = [{
+        label: `Tahun ${targetYear}`,
+        data: order.map((j) => currSum.byJab[j] || 0),
+        backgroundColor: "#1e3a8a",
+        borderRadius: 4,
+        hidden: hasComparison ? jabSeriesHidden[0] : false
+      }];
+
+      if (hasComparison) {
+        datasets.push({
+          label: `Tahun ${PREV_YEAR}`,
+          data: order.map((j) => prevSum.byJab[j] || 0),
+          backgroundColor: "#94a3b8",
+          borderRadius: 4,
+          hidden: jabSeriesHidden[1]
+        });
+      }
+
+      makeChart("chartJabatan", {
+        type: "bar",
+        data: { labels, datasets },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: { padding: { right: 34 } },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `${ctx.dataset.label}: ${fmtNum(ctx.parsed.x)} dosen`
+              }
+            }
+          },
+          scales: {
+            x: {
+              beginAtZero: true,
+              grace: "12%",
+              ticks: { precision: 0 }
+            }
+          }
+        },
+        plugins: [jabBarLabelPlugin]
+      });
+    }
+
+    function renderStatusChart(targetYear, currSum, prevSum, isCompare) {
+      const ketOrder = getActiveKetOrder(prevSum, currSum);
+      const colors = ketOrder.map((k) => KET_COLOR[k] || "#94a3b8");
+
+      if (isCompare && prevSum) {
+        document.getElementById("badgeChartStatus").textContent = `${PREV_YEAR} vs ${targetYear}`;
+        document.getElementById("chartStatusSub").textContent = "Perbandingan komposisi status dosen (stacked bar)";
+
+        makeChart("chartStatus", {
+          type: "bar",
+          data: {
+            labels: [PREV_YEAR, targetYear],
+            datasets: ketOrder.map((k, idx) => ({
+              label: k,
+              data: [prevSum.byKet[k] || 0, currSum.byKet[k] || 0],
+              backgroundColor: colors[idx],
+              borderRadius: 3
+            }))
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { position: "bottom" },
+              tooltip: {
+                callbacks: {
+                  label: (ctx) => `${ctx.dataset.label}: ${fmtNum(ctx.parsed.y)} dosen`
+                }
+              }
+            },
+            scales: {
+              x: { stacked: true },
+              y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } }
+            }
+          }
+        });
+      } else {
+        document.getElementById("badgeChartStatus").textContent = `Tahun ${targetYear}`;
+        document.getElementById("chartStatusSub").textContent = `Proporsi status dosen unik tahun ${targetYear}`;
+
+        const nonZero = ketOrder.map((k, idx) => ({
+          label: k,
+          val: currSum.byKet[k] || 0,
+          color: colors[idx]
+        }));
+
+        makeChart("chartStatus", {
+          type: "doughnut",
+          data: {
+            labels: nonZero.map((x) => x.label),
+            datasets: [{
+              data: nonZero.map((x) => x.val),
+              backgroundColor: nonZero.map((x) => x.color),
+              borderWidth: 2,
+              borderColor: "#ffffff"
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: "60%",
+            plugins: {
+              legend: { position: "bottom" },
+              tooltip: {
+                callbacks: {
+                  label: (ctx) => `${ctx.label}: ${fmtNum(ctx.parsed)} (${fmtPct(ctx.parsed, currSum.total)})`
+                }
+              }
+            }
+          }
+        });
+      }
+
+      document.getElementById("statusSummaryList").innerHTML = ketOrder.map((k, idx) => {
+        const val = currSum.byKet[k] || 0;
+        const pVal = prevSum ? (prevSum.byKet[k] || 0) : null;
+        return `
+          <div class="bg-slate-50 border border-slate-100 rounded-lg px-2.5 py-2">
+            <div class="flex items-center gap-1.5 text-[11px] text-slate-500 truncate">
+              <span class="w-2 h-2 rounded-full shrink-0" style="background:${colors[idx]}"></span>
+              <span class="truncate">${esc(k)}</span>
+            </div>
+            <div class="mt-0.5 flex items-baseline justify-between gap-1">
+              <span class="font-bold text-slate-800">${fmtNum(val)}</span>
+              <span class="text-[10px] text-slate-500">${fmtPct(val, currSum.total)}${pVal !== null ? ` (${pVal}→${val})` : ""}</span>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // ------------------------------------------------------------------------
+    // PANEL SOROTAN PERUBAHAN YOY
+    // ------------------------------------------------------------------------
+    function toggleDiffPanelBody() {
+      diffPanelOpen = !diffPanelOpen;
+      document.getElementById("diffPanelBody").classList.toggle("hidden", !diffPanelOpen);
+      document.getElementById("btnToggleDiff").textContent = diffPanelOpen ? "Sembunyikan" : "Tampilkan";
+    }
+
+    function setDiffTab(tab) {
+      ACTIVE_DIFF_TAB = tab;
+      renderDiffPanel(Boolean(DIFF && ACTIVE_MODE !== PREV_YEAR));
+    }
+
+    function jumpToTableFromDiff() {
+      if (!DIFF) return;
+      if (ACTIVE_DIFF_TAB === "removed") {
+        ACTIVE_MODE = "COMPARE";
+        document.getElementById("filterYoY").value = "keluar";
+        renderAll();
+      } else if (ACTIVE_DIFF_TAB === "added") {
+        document.getElementById("filterYoY").value = "baru";
+        renderAll();
+      } else {
+        ACTIVE_MODE = "COMPARE";
+        document.getElementById("filterYoY").value = "promosi";
+        renderAll();
+      }
+      document.getElementById("tableSection").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function renderDiffPanel(visible) {
+      const panel = document.getElementById("diffPanel");
+      if (!visible || !DIFF) {
+        panel.classList.add("hidden");
+        return;
+      }
+      panel.classList.remove("hidden");
+
+      const promoCount = DIFF.changed.filter((x) => x.statusKey === "promosi").length;
+      document.getElementById("diffPanelTitle").textContent = `Sorotan Perubahan ${PREV_YEAR} → ${CURR_YEAR}`;
+      document.getElementById("diffPanelSub").textContent =
+        `${fmtNum(DIFF.added.length)} dosen baru, ${fmtNum(DIFF.removed.length)} tidak tercatat lagi, dan ${fmtNum(DIFF.changed.length)} perubahan data (${fmtNum(promoCount)} promosi jabatan).`;
+
+      document.getElementById("diffTabAdded").textContent = `Baru di ${CURR_YEAR} (${DIFF.added.length})`;
+      document.getElementById("diffTabRemoved").textContent = `Tidak Tercatat di ${CURR_YEAR} (${DIFF.removed.length})`;
+      document.getElementById("diffTabChanged").textContent = `Perubahan Jabatan / Data (${DIFF.changed.length})`;
+
+      document.getElementById("diffTabAdded").classList.toggle("active", ACTIVE_DIFF_TAB === "added");
+      document.getElementById("diffTabRemoved").classList.toggle("active", ACTIVE_DIFF_TAB === "removed");
+      document.getElementById("diffTabChanged").classList.toggle("active", ACTIVE_DIFF_TAB === "changed");
+
+      const listWrap = document.getElementById("diffListWrap");
+      if (ACTIVE_DIFF_TAB === "added") {
+        listWrap.innerHTML = DIFF.added.map((r) => `
+          <div class="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs hover:bg-slate-50">
+            <div class="min-w-0">
+              <span class="font-mono text-[11px] text-slate-400 mr-2">${esc(r.kode)}</span>
+              <span class="font-medium text-slate-800">${esc(r.nama)}</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              ${ketPill(r.keterangan)}
+              ${jabPill(r.jabatan)}
+            </div>
+          </div>
+        `).join("") || `<p class="p-4 text-center text-xs text-slate-400">Tidak ada dosen baru.</p>`;
+      } else if (ACTIVE_DIFF_TAB === "removed") {
+        listWrap.innerHTML = DIFF.removed.map((r) => `
+          <div class="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs hover:bg-slate-50">
+            <div class="min-w-0">
+              <span class="font-mono text-[11px] text-slate-400 mr-2">${esc(r.kode)}</span>
+              <span class="font-medium text-slate-800">${esc(r.nama)}</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              ${ketPill(r.keterangan)}
+              ${jabPill(r.jabatan)}
+            </div>
+          </div>
+        `).join("") || `<p class="p-4 text-center text-xs text-slate-400">Seluruh dosen ${esc(PREV_YEAR)} masih tercatat di ${esc(CURR_YEAR)}.</p>`;
+      } else {
+        listWrap.innerHTML = DIFF.changed.map((c) => {
+          const badge = YOY_META[c.statusKey] || YOY_META.berubah;
+          const details = [];
+          if (c.jabChanged) {
+            details.push(`Jabatan: <b>${esc(labelJab(c.jabPrev))}</b> → <b>${esc(labelJab(c.jabCurr))}</b>`);
+          }
+          if (c.ketChanged) {
+            details.push(`Status: <b>${esc(c.ketPrev)}</b> → <b>${esc(c.ketCurr)}</b>`);
+          }
+          return `
+            <div class="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs hover:bg-slate-50">
+              <div class="min-w-0">
+                <div>
+                  <span class="font-mono text-[11px] text-slate-400 mr-2">${esc(c.kode)}</span>
+                  <span class="font-medium text-slate-800">${esc(c.nama)}</span>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-0.5">${details.join(" &bull; ")}</p>
+              </div>
+              <span class="px-2 py-0.5 text-[10px] font-semibold rounded-full whitespace-nowrap ${badge.cls}">
+                ${esc(badge.label)}
+              </span>
+            </div>
+          `;
+        }).join("") || `<p class="p-4 text-center text-xs text-slate-400">Tidak ada perubahan jabatan atau status.</p>`;
+      }
+    }
+
+    function ketPill(ket) {
+      if (!ket) return `<span class="text-slate-300">-</span>`;
+      const cls = KET_BADGE[ket] || "bg-slate-100 text-slate-600";
+      return `<span class="px-2 py-0.5 text-[11px] font-medium rounded-full whitespace-nowrap ${cls}">${esc(ket)}</span>`;
+    }
+
+    function jabPill(jab) {
+      if (jab === null) return `<span class="text-slate-300">-</span>`;
+      const cls = JABATAN_BADGE[jab] || "bg-slate-100 text-slate-700";
+      return `<span class="px-2 py-0.5 text-[11px] font-medium rounded-full whitespace-nowrap ${cls}">${esc(labelJab(jab))}</span>`;
+    }
+
+    function yoyPill(statusKey) {
+      const m = YOY_META[statusKey] || YOY_META.tetap;
+      return `<span class="px-2 py-0.5 text-[11px] font-semibold rounded-full whitespace-nowrap ${m.cls}">${esc(m.label)}</span>`;
+    }
+
+    // ------------------------------------------------------------------------
+    // TABEL DIREKTORI (SINGLE YEAR & COMPARE) + SORTING + PENCARIAN
+    // ------------------------------------------------------------------------
+    function getTableRows() {
+      if (!RAW) return [];
+      const isCompare = ACTIVE_MODE === "COMPARE" && Boolean(DIFF);
+      const fKet = document.getElementById("filterKet").value;
+      const fJab = document.getElementById("filterJab").value;
+      const fYoY = document.getElementById("filterYoY").value;
+      const q = normText(document.getElementById("searchDosen").value).toLowerCase();
+
+      let base = [];
+      if (isCompare) {
+        base = DIFF.compareRows.filter((r) => {
+          const matchCurr = r.ketCurr ? matchesKetJab(r.ketCurr, r.jabCurr, fKet, fJab) : false;
+          const matchPrev = r.ketPrev ? matchesKetJab(r.ketPrev, r.jabPrev, fKet, fJab) : false;
+          if ((fKet !== "ALL" || fJab !== "ALL") && !matchCurr && !matchPrev) return false;
+          if (fYoY !== "ALL" && r.statusKey !== fYoY) return false;
+          if (!q) return true;
+          const hay = [r.kode, r.nama, r.ketPrev, labelJab(r.jabPrev || ""), r.ketCurr, labelJab(r.jabCurr || ""), r.statusLabel].join(" ").toLowerCase();
+          return hay.includes(q);
+        });
+      } else {
+        const showYoY = Boolean(DIFF && ACTIVE_MODE === CURR_YEAR);
+        base = getFilteredYearRows(ACTIVE_MODE).map((r) => {
+          const statusKey = showYoY ? (DIFF.statusByKode.get(r.kode) || "tetap") : "tetap";
+          return { ...r, statusKey, statusLabel: YOY_META[statusKey].label };
+        }).filter((r) => {
+          if (showYoY && fYoY !== "ALL" && r.statusKey !== fYoY) return false;
+          if (!q) return true;
+          const hay = [r.kode, r.nama, r.keterangan, labelJab(r.jabatan), showYoY ? r.statusLabel : ""].join(" ").toLowerCase();
+          return hay.includes(q);
+        });
+      }
+
+      const { key, dir } = sortState;
+      const mult = dir === "asc" ? 1 : -1;
+
+      return [...base].sort((a, b) => {
+        if (key === "kode") {
+          return String(a.kode).localeCompare(String(b.kode), "id", { numeric: true }) * mult;
+        }
+        if (key === "jabatan" || key === "jabCurr" || key === "jabPrev") {
+          const ra = a[key] === null ? -1 : jabRank(a[key]);
+          const rb = b[key] === null ? -1 : jabRank(b[key]);
+          if (ra !== rb) return (ra - rb) * mult;
+          return String(a.nama).localeCompare(String(b.nama), "id");
+        }
+        if (key === "statusKey") {
+          const ra = (YOY_META[a.statusKey] || YOY_META.tetap).rank;
+          const rb = (YOY_META[b.statusKey] || YOY_META.tetap).rank;
+          if (ra !== rb) return (ra - rb) * mult;
+          return String(a.nama).localeCompare(String(b.nama), "id");
+        }
+        return String(a[key] || "").localeCompare(String(b[key] || ""), "id") * mult;
+      });
+    }
+
+    function toggleSort(key) {
+      if (sortState.key === key) {
+        sortState.dir = sortState.dir === "asc" ? "desc" : "asc";
+      } else {
+        sortState.key = key;
+        sortState.dir = (key === "jabatan" || key === "jabCurr" || key === "jabPrev") ? "desc" : "asc";
+      }
+      renderTable();
+    }
+
+    function sortInd(key) {
+      if (sortState.key !== key) return `<span class="text-slate-400">↕</span>`;
+      return `<span class="text-blue-900">${sortState.dir === "asc" ? "▲" : "▼"}</span>`;
+    }
+
+    function renderTable() {
+      if (!RAW) return;
+      const isCompare = ACTIVE_MODE === "COMPARE" && Boolean(DIFF);
+      const showYoY = Boolean(DIFF && ACTIVE_MODE === CURR_YEAR);
+      const rawQ = document.getElementById("searchDosen").value;
+      const limitVal = document.getElementById("pageLimit").value;
+
+      const allRows = getTableRows();
+      const totalUniverse = isCompare
+        ? DIFF.compareRows.length
+        : RAW.byYear[ACTIVE_MODE].rows.length;
+
+      const rows = limitVal === "ALL" ? allRows : allRows.slice(0, Number(limitVal));
+
+      document.getElementById("badgeTableMode").textContent = isCompare
+        ? `Perbandingan ${PREV_YEAR} vs ${CURR_YEAR}`
+        : `Tahun ${ACTIVE_MODE}`;
+      document.getElementById("tableTitle").textContent = isCompare
+        ? `Perbandingan Direktori Dosen (${PREV_YEAR} vs ${CURR_YEAR})`
+        : `Direktori Dosen Pengampu MK — ${ACTIVE_MODE}`;
+
+      const shownNote = rows.length < allRows.length
+        ? `Menampilkan ${fmtNum(rows.length)} baris pertama dari ${fmtNum(allRows.length)} hasil cocok (total ${fmtNum(totalUniverse)} kode unik)`
+        : `Menampilkan ${fmtNum(rows.length)} dari ${fmtNum(totalUniverse)} kode dosen unik`;
+      document.getElementById("lblCountDosen").textContent = shownNote;
+
+      const thead = document.getElementById("theadDosen");
+      const tbody = document.getElementById("tbodyDosen");
+
+      if (isCompare) {
+        thead.innerHTML = `
+          <tr>
+            <th class="px-4 py-3 w-10">#</th>
+            <th class="px-4 py-3 sortable-th whitespace-nowrap" onclick="toggleSort('kode')">Kode ${sortInd("kode")}</th>
+            <th class="px-4 py-3 sortable-th" onclick="toggleSort('nama')">Nama Dosen ${sortInd("nama")}</th>
+            <th class="px-4 py-3 sortable-th whitespace-nowrap" onclick="toggleSort('ketPrev')">Status ${esc(PREV_YEAR)} ${sortInd("ketPrev")}</th>
+            <th class="px-4 py-3 sortable-th whitespace-nowrap" onclick="toggleSort('jabPrev')">Jabatan ${esc(PREV_YEAR)} ${sortInd("jabPrev")}</th>
+            <th class="px-4 py-3 sortable-th whitespace-nowrap" onclick="toggleSort('ketCurr')">Status ${esc(CURR_YEAR)} ${sortInd("ketCurr")}</th>
+            <th class="px-4 py-3 sortable-th whitespace-nowrap" onclick="toggleSort('jabCurr')">Jabatan ${esc(CURR_YEAR)} ${sortInd("jabCurr")}</th>
+            <th class="px-4 py-3 sortable-th whitespace-nowrap" onclick="toggleSort('statusKey')">Perubahan ${sortInd("statusKey")}</th>
+          </tr>
+        `;
+
+        tbody.innerHTML = rows.map((r, idx) => {
+          const rowBg = r.statusKey === "baru"
+            ? "bg-emerald-50/35 hover:bg-emerald-50/70"
+            : r.statusKey === "keluar"
+              ? "bg-rose-50/35 hover:bg-rose-50/70"
+              : r.statusKey === "promosi"
+                ? "bg-blue-50/45 hover:bg-blue-50/80"
+                : "hover:bg-slate-50";
+          return `
+            <tr class="${rowBg}">
+              <td class="px-4 py-2.5 text-slate-400">${idx + 1}</td>
+              <td class="px-4 py-2.5 font-mono text-xs text-slate-600 whitespace-nowrap">${highlightHtml(r.kode, rawQ)}</td>
+              <td class="px-4 py-2.5 font-medium text-slate-800">${highlightHtml(r.nama, rawQ)}</td>
+              <td class="px-4 py-2.5">${ketPill(r.ketPrev)}</td>
+              <td class="px-4 py-2.5">${jabPill(r.jabPrev)}</td>
+              <td class="px-4 py-2.5">${ketPill(r.ketCurr)}</td>
+              <td class="px-4 py-2.5">${jabPill(r.jabCurr)}</td>
+              <td class="px-4 py-2.5">${yoyPill(r.statusKey)}</td>
+            </tr>
+          `;
+        }).join("") || `<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">Tidak ada data dosen yang cocok dengan filter atau pencarian.</td></tr>`;
+      } else {
+        thead.innerHTML = `
+          <tr>
+            <th class="px-4 py-3 w-10">#</th>
+            <th class="px-4 py-3 sortable-th whitespace-nowrap" onclick="toggleSort('kode')">Kode ${sortInd("kode")}</th>
+            <th class="px-4 py-3 sortable-th" onclick="toggleSort('nama')">Nama Dosen ${sortInd("nama")}</th>
+            <th class="px-4 py-3 sortable-th whitespace-nowrap" onclick="toggleSort('keterangan')">Status ${sortInd("keterangan")}</th>
+            <th class="px-4 py-3 sortable-th whitespace-nowrap" onclick="toggleSort('jabatan')">Jabatan ${sortInd("jabatan")}</th>
+            ${showYoY ? `<th class="px-4 py-3 sortable-th whitespace-nowrap" onclick="toggleSort('statusKey')">Status YoY ${sortInd("statusKey")}</th>` : ""}
+          </tr>
+        `;
+
+        tbody.innerHTML = rows.map((r, idx) => `
+          <tr class="hover:bg-slate-50">
+            <td class="px-4 py-2.5 text-slate-400">${idx + 1}</td>
+            <td class="px-4 py-2.5 font-mono text-xs text-slate-600 whitespace-nowrap">${highlightHtml(r.kode, rawQ)}</td>
+            <td class="px-4 py-2.5 font-medium text-slate-800">${highlightHtml(r.nama, rawQ)}</td>
+            <td class="px-4 py-2.5">${ketPill(r.keterangan)}</td>
+            <td class="px-4 py-2.5">${jabPill(r.jabatan)}</td>
+            ${showYoY ? `<td class="px-4 py-2.5">${yoyPill(r.statusKey)}</td>` : ""}
+          </tr>
+        `).join("") || `<tr><td colspan="${showYoY ? 6 : 5}" class="px-4 py-8 text-center text-slate-400">Tidak ada data dosen yang cocok dengan filter atau pencarian.</td></tr>`;
+      }
+    }
+
+    // ------------------------------------------------------------------------
+    // EKSPOR CSV AMAN (RFC-4180 + BOM UTF-8 AGAR KOMA GELAR TIDAK PECAH KOLOM)
+    // ------------------------------------------------------------------------
+    function csvEscapeCell(val) {
+      const s = String(val == null ? "" : val).replace(/\r?\n/g, " ");
+      return `"${s.replace(/"/g, '""')}"`;
+    }
+
+    function exportDosenCSV() {
+      if (!RAW) return;
+      const isCompare = ACTIVE_MODE === "COMPARE" && Boolean(DIFF);
+      const showYoY = Boolean(DIFF && ACTIVE_MODE === CURR_YEAR);
+      const rowsData = getTableRows();
+
+      let headers;
+      let body;
+      let filename;
+
+      if (isCompare) {
+        headers = [
+          "No", "Kode", "Nama Dosen",
+          `Status ${PREV_YEAR}`, `Jabatan ${PREV_YEAR}`,
+          `Status ${CURR_YEAR}`, `Jabatan ${CURR_YEAR}`,
+          "Perubahan"
+        ];
+        body = rowsData.map((r, i) => [
+          i + 1,
+          r.kode,
+          r.nama,
+          r.ketPrev || "-",
+          r.jabPrev === null ? "-" : labelJab(r.jabPrev),
+          r.ketCurr || "-",
+          r.jabCurr === null ? "-" : labelJab(r.jabCurr),
+          r.statusLabel
+        ]);
+        filename = `Dosen_Pengampu_MK_SPS_UNNES_${PREV_YEAR}_vs_${CURR_YEAR}.csv`;
+      } else {
+        headers = ["No", "Kode", "Nama Dosen", "Status", "Jabatan"];
+        if (showYoY) headers.push(`Status YoY (vs ${PREV_YEAR})`);
+        body = rowsData.map((r, i) => {
+          const arr = [i + 1, r.kode, r.nama, r.keterangan, labelJab(r.jabatan)];
+          if (showYoY) arr.push(r.statusLabel);
+          return arr;
+        });
+        filename = `Dosen_Pengampu_MK_SPS_UNNES_${ACTIVE_MODE}.csv`;
+      }
+
+      const csvLines = [headers, ...body]
+        .map((row) => row.map(csvEscapeCell).join(","))
+        .join("\r\n");
+
+      const blob = new Blob(["\uFEFF" + csvLines], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+  </script>
+</body>
+</html>
