@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sistem Informasi Akademik — SPS UNNES</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="config.js?v=20261222"></script>
+  <script src="config.js?v=20261228"></script>
   <style>
     body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
     .menu-item.active {
@@ -102,7 +102,7 @@
     const FRAME_MAP = {};
     const SPS_CACHE_PREFIX = "sps_swr_v1_";
     const SPS_CACHE_TTL_MS = 30 * 60 * 1000; // 30 menit
-    const PREFETCH_MODULES = ["provinsi", "lulusan", "provinsi_prodi", "animo", "dosen"];
+    const PREFETCH_MODULES = ["provinsi", "lulusan", "provinsi_prodi", "animo", "dosen", "dosen_ln"];
     document.addEventListener("DOMContentLoaded", () => {
       syncAdminUI();
       loadRouteFromHash();
@@ -110,7 +110,7 @@
       schedulePrefetch();
     });
     function getCacheKey(modul) {
-      return (modul === "dosen" ? "sps_swr_v1_1_" : SPS_CACHE_PREFIX) + modul;
+      return (modul === "dosen" || modul === "dosen_ln" ? "sps_swr_v1_1_" : SPS_CACHE_PREFIX) + modul;
     }
     function getModulesForMenu(item) {
       if (!item) return [];
@@ -120,6 +120,7 @@
       }
       if (key.includes("lulusan")) return ["lulusan"];
       if (key.includes("animo")) return ["animo"];
+      if (key.includes("dosen-ln") || key.includes("dosen_ln")) return ["dosen_ln"];
       if (key.includes("dosen")) return ["dosen"];
       if (key.includes("ringkasan")) return ["ringkasan"];
       return [];
