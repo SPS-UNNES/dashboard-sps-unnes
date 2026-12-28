@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dosen Luar Negeri — SPS UNNES</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="config.js?v=20261228"></script>
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .sortable-th { cursor: pointer; user-select: none; }
+    .sortable-th:hover { background-color: #e2e8f0; }
+    .seg-btn.active {
+      background-color: #1e3a8a;
+      color: #ffffff;
+      border-color: #1e3a8a;
+    }
+    .lecturer-card.active {
+      border-color: #1e3a8a;
+      background-color: #eff6ff;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 p-4 sm:p-6">
+  <div class="max-w-7xl mx-auto space-y-6">
+    <!-- BAR HEADER & FILTER -->
+    <div class="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="font-bold text-base sm:text-lg text-slate-800">Dosen Luar Negeri Pengampu MK SPS</h2>
+          <p id="lastUpdated" class="text-xs text-slate-500 mt-0.5">Memuat pembaruan data...</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="loadData(true)" title="Muat ulang data terbaru dari server" class="bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs sm:text-sm font-medium px-3 py-1.5 rounded-lg transition whitespace-nowrap">
+            Segarkan
+          </button>
+          <button type="button" onclick="exportCsv()" class="bg-emerald-700 hover:bg-emerald-600 text-white text-xs sm:text-sm font-medium px-3.5 py-1.5 rounded-lg transition whitespace-nowrap">
+            Ekspor CSV
+          </button>
+        </div>
+      </div>
+
+      <!-- FILTER MULTI-DIMENSI -->
+      <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 text-xs">
+        <span class="text-slate-500 font-semibold mr-1">Filter:</span>
+        <select id="filterTahun" onchange="renderAll()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-900">
+          <option value="ALL">Semua Tahun</option>
+        </select>
+        <select id="filterSemester" onchange="renderAll()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-900">
+          <option value="ALL">Semua Semester</option>
+          <option value="Gasal">Gasal</option>
+          <option value="Genap">Genap</option>
+        </select>
+        <select id="filterJenjang" onchange="renderAll()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-900">
+          <option value="ALL">Semua Jenjang</option>
+          <option value="S2">Magister (S2)</option>
+          <option value="S3">Doktor (S3)</option>
+        </select>
+        <select id="filterProdi" onchange="renderAll()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-900">
+          <option value="ALL">Semua Program Studi</option>
+        </select>
+        <select id="filterNegara" onchange="renderAll()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-900">
+          <option value="ALL">Semua Negara</option>
+        </select>
+        <button id="btnResetFilter" type="button" onclick="resetFilters()" class="hidden bg-white hover:bg-slate-100 border border-slate-300 text-slate-600 px-2.5 py-1.5 rounded-lg transition font-medium">
+          Reset Filter
+        </button>
+        <span id="filterActiveBadge" class="hidden sm:ml-auto text-[11px] font-semibold bg-amber-100 text-amber-800 px-2.5 py-1 rounded-full">
+          Filter Aktif
+        </span>
+      </div>
+    </div>
+
+    <!-- LOADING -->
+    <div id="loadingBox" class="bg-white rounded-xl border border-slate-200 p-10 text-center shadow-sm">
+      <div class="inline-block w-8 h-8 border-4 border-blue-900 border-t-transparent rounded-full animate-spin mb-3"></div>
+      <p class="text-slate-600 font-medium">Mengambil data Dosen Luar Negeri...</p>
+    </div>
+
+    <!-- ERROR -->
+    <div id="errorBox" class="hidden bg-rose-50 border border-rose-200 text-rose-800 rounded-xl p-6">
+      <h2 class="font-bold text-base mb-1">Gagal Memuat Data Dosen Luar Negeri</h2>
+      <p id="errorMessage" class="text-sm"></p>
+      <p class="text-xs text-rose-700/80 mt-1">Pastikan modul <b>dosen_ln</b> sudah ditambahkan dan di-deploy ulang pada <b>Code.gs</b>.</p>
+      <button type="button" onclick="loadData(true)" class="mt-3 text-xs bg-rose-700 text-white px-4 py-2 rounded-lg hover:bg-rose-600">
+        Coba Lagi
+      </button>
+    </div>
+
+    <!-- KONTEN UTAMA -->
+    <div id="contentBox" class="hidden space-y-6">
+      <!-- 4 KARTU KPI -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-xs font-semibold uppercase text-slate-400">Total Dosen LN</p>
+            <span class="badge-scope text-[10px] font-semibold bg-blue-50 text-blue-800 px-2 py-0.5 rounded-full whitespace-nowrap">-</span>
+          </div>
+          <p id="kpiDosen" class="text-2xl font-bold text-blue-950 mt-1">-</p>
+          <p id="kpiDosenSub" class="text-xs text-slate-500 mt-1">-</p>
+        </div>
+
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-xs font-semibold uppercase text-slate-400">Prodi Terlayani</p>
+            <span class="badge-scope text-[10px] font-semibold bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full whitespace-nowrap">-</span>
+          </div>
+          <p id="kpiProdi" class="text-2xl font-bold text-emerald-700 mt-1">-</p>
+          <p id="kpiProdiSub" class="text-xs text-slate-500 mt-1">-</p>
+        </div>
+
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-xs font-semibold uppercase text-slate-400">Total Kelas / Rombel</p>
+            <span class="badge-scope text-[10px] font-semibold bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full whitespace-nowrap">-</span>
+          </div>
+          <p id="kpiKelas" class="text-2xl font-bold text-indigo-800 mt-1">-</p>
+          <p id="kpiKelasSub" class="text-xs text-slate-500 mt-1">-</p>
+        </div>
+
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-xs font-semibold uppercase text-slate-400">Total Beban SKS</p>
+            <span class="badge-scope text-[10px] font-semibold bg-amber-50 text-amber-700 px-2 py-0.5 rounded-full whitespace-nowrap">-</span>
+          </div>
+          <p id="kpiSks" class="text-2xl font-bold text-amber-600 mt-1">-</p>
+          <p id="kpiSksSub" class="text-xs text-slate-500 mt-1">-</p>
+        </div>
+      </div>
+
+      <!-- GRAFIK BARIS 1: TREN TAHUNAN & SEBARAN PRODI -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
+            <div>
+              <h3 class="font-bold text-slate-800">Tren Tahunan Dosen LN &amp; Kelas</h3>
+              <p class="text-xs text-slate-400 mt-0.5">Jumlah dosen pengampu (garis) dan total kelas/rombel (batang) per tahun</p>
+            </div>
+            <span id="badgeTrend" class="text-[10px] font-semibold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full whitespace-nowrap">-</span>
+          </div>
+          <div class="h-[290px]">
+            <canvas id="chartTrend"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
+            <div>
+              <h3 class="font-bold text-slate-800">Sebaran Kelas per Program Studi</h3>
+              <p class="text-xs text-slate-400 mt-0.5">Distribusi pengajaran dosen LN pada jenjang S2 (hijau) &amp; S3 (biru)</p>
+            </div>
+            <span class="badge-scope text-[10px] font-semibold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full whitespace-nowrap">-</span>
+          </div>
+          <div class="h-[290px]">
+            <canvas id="chartProdi"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- BARIS 2: NEGARA ASAL & PROFIL DOSEN LN -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-5 bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
+            <div>
+              <h3 class="font-bold text-slate-800">Sebaran Negara Asal</h3>
+              <p class="text-xs text-slate-400 mt-0.5">Jumlah dosen luar negeri berdasarkan negara asal</p>
+            </div>
+            <span class="badge-scope text-[10px] font-semibold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full whitespace-nowrap">-</span>
+          </div>
+          <div class="h-[230px]">
+            <canvas id="chartNegara"></canvas>
+          </div>
+          <div id="negaraList" class="mt-3 pt-3 border-t border-slate-100 grid grid-cols-2 gap-2 text-xs"></div>
+        </div>
+
+        <div class="lg:col-span-7 bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
+            <div>
+              <h3 class="font-bold text-slate-800">Rekam Jejak Dosen Luar Negeri</h3>
+              <p class="text-xs text-slate-400 mt-0.5">Klik nama dosen untuk memfilter riwayat pengajaran di tabel bawah</p>
+            </div>
+            <button id="btnClearDosenPick" type="button" onclick="pickDosen(null)" class="hidden text-[11px] font-semibold bg-blue-50 hover:bg-blue-100 text-blue-800 px-2.5 py-1 rounded-full transition">
+              Tampilkan Semua Dosen ✕
+            </button>
+          </div>
+          <div id="lecturerCards" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[340px] overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+
+      <!-- TABEL RIWAYAT PENGAJARAN -->
+      <div id="tableSection" class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="font-bold text-slate-800">Riwayat Pengajaran Dosen Luar Negeri</h3>
+              <span id="badgeTableInfo" class="text-[10px] font-semibold bg-blue-50 text-blue-800 px-2 py-0.5 rounded-full whitespace-nowrap">-</span>
+            </div>
+            <p id="lblCount" class="text-xs text-slate-500 mt-0.5">-</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <!-- TOGGLE MODE RINGKAS / RINCI -->
+            <div class="inline-flex items-center gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200">
+              <button type="button" id="btnModeGrouped" onclick="setTableMode('grouped')" class="seg-btn active text-[11px] font-semibold px-2.5 py-1 rounded-md border border-transparent text-slate-600 transition">
+                Ringkas per MK
+              </button>
+              <button type="button" id="btnModeRaw" onclick="setTableMode('raw')" class="seg-btn text-[11px] font-semibold px-2.5 py-1 rounded-md border border-transparent text-slate-600 transition">
+                Rinci per Baris
+              </button>
+            </div>
+            <input
+              id="searchInput"
+              oninput="renderTable()"
+              type="text"
+              placeholder="Cari nama, MK, prodi, negara..."
+              class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm w-full sm:w-60 focus:outline-none focus:ring-2 focus:ring-blue-900"
+            />
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs sm:text-sm text-left min-w-[820px]">
+            <thead id="theadLn" class="bg-slate-100 text-slate-600 text-[11px] uppercase"></thead>
+            <tbody id="tbodyLn" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+        <p class="px-4 py-2.5 text-[11px] text-slate-400 border-t border-slate-100">
+          Mode <b>Ringkas per MK</b> menggabungkan baris identik pada semester &amp; mata kuliah yang sama ke dalam kolom <b>Rombel</b>. Klik judul kolom untuk mengurutkan data.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    if (window.Chart) {
+      Chart.defaults.animation = false;
+      if (Chart.defaults.transitions && Chart.defaults.transitions.active && Chart.defaults.transitions.active.animation) {
+        Chart.defaults.transitions.active.animation.duration = 0;
+      }
+    }
+
+    const SPS_CACHE_PREFIX = "sps_swr_v1_1_";
+    const SPS_CACHE_TTL_MS = 30 * 60 * 1000;
+    function hasCachedModul(modul) {
+      try {
+        const raw = localStorage.getItem(SPS_CACHE_PREFIX + modul);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        return Boolean(parsed && parsed.res && parsed.res.data);
+      } catch (_) {
+        return false;
+      }
+    }
+    (function installSwrCache() {
+      if (!window.SPS || typeof SPS.fetchModul !== "function" || SPS._swrPatched) return;
+      const origFetch = SPS.fetchModul.bind(SPS);
+      const inFlight = new Map();
+      function saveCache(key, res) {
+        if (!res || !res.data) return;
+        try { localStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), res })); } catch (_) {}
+      }
+      function fetchAndStore(modul, key) {
+        if (inFlight.has(modul)) return inFlight.get(modul);
+        const p = origFetch(modul).then((res) => { saveCache(key, res); return res; }).finally(() => inFlight.delete(modul));
+        inFlight.set(modul, p);
+        return p;
+      }
+      SPS.fetchModul = async function (modul, opts) {
+        const force = Boolean(opts && opts.force);
+        const key = SPS_CACHE_PREFIX + modul;
+        if (!force) {
+          try {
+            const raw = localStorage.getItem(key);
+            if (raw) {
+              const cached = JSON.parse(raw);
+              if (cached && cached.res && cached.res.data) {
+                if (Date.now() - (cached.savedAt || 0) >= SPS_CACHE_TTL_MS) {
+                  fetchAndStore(modul, key).catch(() => {});
+                }
+                return cached.res;
+              }
+            }
+          } catch (_) {}
+        }
+        return fetchAndStore(modul, key);
+      };
+      SPS._swrPatched = true;
+    })();
+
+    const COUNTRY_COLORS = {
+      "Malaysia": "#1e3a8a",
+      "Taiwan": "#0ea5e9",
+      "Australia": "#10b981",
+      "Amerika": "#f59e0b",
+      "Amerika Serikat": "#f59e0b",
+      "Belum Tercatat": "#94a3b8"
+    };
+    const FALLBACK_COLORS = ["#6366f1", "#ec4899", "#14b8a6", "#f97316", "#8b5cf6", "#64748b"];
+
+    let ALL_ROWS = [];
+    let YEARS = [];
+    let SELECTED_KODE = null;
+    let TABLE_MODE = "grouped"; // "grouped" | "raw"
+    let sortState = { key: "periodKey", dir: "desc" };
+    let loadSeq = 0;
+    const CHARTS = {};
+
+    function esc(v) {
+      if (window.SPS && typeof SPS.escapeHtml === "function") return SPS.escapeHtml(v);
+      return String(v == null ? "" : v)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+    function fmtNum(v) {
+      if (window.SPS && typeof SPS.fmtNum === "function") return SPS.fmtNum(v);
+      return (Number(v) || 0).toLocaleString("id-ID");
+    }
+    function periodSortKey(r) {
+      const y = Number(r.tahun) || 0;
+      const semRank = String(r.semester || "").toLowerCase() === "genap" ? 2 : 1;
+      return y * 10 + semRank;
+    }
+    function getCountryColor(name, idx) {
+      return COUNTRY_COLORS[name] || FALLBACK_COLORS[idx % FALLBACK_COLORS.length];
+    }
+    function highlightHtml(text, rawQuery) {
+      const s = String(text == null ? "" : text);
+      const q = String(rawQuery || "").trim();
+      if (!q) return esc(s);
+      const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+      let out = "";
+      let last = 0;
+      let m;
+      while ((m = re.exec(s)) !== null) {
+        if (m.index > last) out += esc(s.slice(last, m.index));
+        out += `<mark class="bg-amber-200/80 text-slate-900 rounded px-0.5">${esc(m[0])}</mark>`;
+        last = re.lastIndex;
+        if (m[0].length === 0) re.lastIndex++;
+      }
+      if (last < s.length) out += esc(s.slice(last));
+      return out;
+    }
+
+    function updateFilterBadge() {
+      const fTahun = document.getElementById("filterTahun").value;
+      const fSem = document.getElementById("filterSemester").value;
+      const fJenj = document.getElementById("filterJenjang").value;
+      const fProdi = document.getElementById("filterProdi").value;
+      const fNeg = document.getElementById("filterNegara").value;
+      const isFiltered = fTahun !== "ALL" || fSem !== "ALL" || fJenj !== "ALL" || fProdi !== "ALL" || fNeg !== "ALL" || Boolean(SELECTED_KODE);
+      document.getElementById("btnResetFilter").classList.toggle("hidden", !isFiltered);
+      document.getElementById("filterActiveBadge").classList.toggle("hidden", !isFiltered);
+    }
+
+    const barLabelPlugin = {
+      id: "barLabelPlugin",
+      afterDatasetsDraw(chart) {
+        const { ctx } = chart;
+        ctx.save();
+        ctx.font = "600 11px Inter, system-ui, -apple-system, sans-serif";
+        ctx.fillStyle = "#334155";
+        ctx.textBaseline = "middle";
+        ctx.textAlign = "left";
+        chart.data.datasets.forEach((ds, dsIdx) => {
+          const meta = chart.getDatasetMeta(dsIdx);
+          if (!meta || !chart.isDatasetVisible(dsIdx)) return;
+          meta.data.forEach((bar, i) => {
+            const val = Number(ds.data[i]);
+            if (!Number.isFinite(val) || val <= 0) return;
+            ctx.fillText(fmtNum(val), bar.x + 5, bar.y);
+          });
+        });
+        ctx.restore();
+      }
+    };
+
+    function makeChart(id, config) {
+      if (CHARTS[id]) CHARTS[id].destroy();
+      CHARTS[id] = new Chart(document.getElementById(id).getContext("2d"), config);
+    }
+
+    window.addEventListener("message", (ev) => {
+      if (ev.data && ev.data.type === "sps:activated") {
+        Object.values(CHARTS).forEach((c) => c && typeof c.resize === "function" && c.resize());
+      }
+    });
+    document.addEventListener("DOMContentLoaded", () => loadData(false));
+
+    async function loadData(force = false) {
+      const mySeq = ++loadSeq;
+      if (force || !hasCachedModul("dosen_ln")) {
+        document.getElementById("loadingBox").classList.remove("hidden");
+        document.getElementById("contentBox").classList.add("hidden");
+      }
+      document.getElementById("errorBox").classList.add("hidden");
+      try {
+        const res = await SPS.fetchModul("dosen_ln", { force });
+        if (mySeq !== loadSeq) return;
+        if (!res || !res.data || !Array.isArray(res.data.rows)) {
+          throw new Error("Respons API modul dosen_ln kosong atau tidak valid.");
+        }
+        ALL_ROWS = res.data.rows.map((r) => ({
+          kode: String(r.kode || "-").trim(),
+          nama: String(r.nama || "-").trim(),
+          negara: String(r.negara || "Belum Tercatat").trim(),
+          tahun: Number(r.tahun) || 0,
+          semester: String(r.semester || "-").trim(),
+          thAkademik: String(r.thAkademik || "-").trim(),
+          prodi: String(r.prodi || "-").trim(),
+          jenjang: String(r.jenjang || "-").trim(),
+          kodeMk: String(r.kodeMk || "").trim(),
+          mataKuliah: String(r.mataKuliah || "-").trim(),
+          sks: (r.sks === null || r.sks === "" || r.sks === undefined) ? null : Number(r.sks),
+          periodKey: periodSortKey(r)
+        }));
+        YEARS = [...new Set(ALL_ROWS.map((r) => r.tahun).filter(Boolean))].sort((a, b) => a - b);
+
+        document.getElementById("lastUpdated").textContent = "Pembaruan data: " + (res.generatedAt || "-");
+        initFilterOptions();
+        document.getElementById("loadingBox").classList.add("hidden");
+        document.getElementById("contentBox").classList.remove("hidden");
+        renderAll();
+      } catch (err) {
+        if (mySeq !== loadSeq) return;
+        document.getElementById("loadingBox").classList.add("hidden");
+        document.getElementById("errorMessage").textContent = err.message || String(err);
+        document.getElementById("errorBox").classList.remove("hidden");
+      }
+    }
+
+    function initFilterOptions() {
+      const yearsDesc = [...YEARS].reverse();
+      document.getElementById("filterTahun").innerHTML =
+        `<option value="ALL">Semua Tahun (${YEARS[0] || "-"}–${YEARS[YEARS.length - 1] || "-"})</option>` +
+        yearsDesc.map((y) => `<option value="${y}">${y}</option>`).join("");
+
+      const prodiList = [...new Set(ALL_ROWS.map((r) => r.prodi).filter((p) => p && p !== "-"))].sort((a, b) => a.localeCompare(b, "id"));
+      document.getElementById("filterProdi").innerHTML =
+        `<option value="ALL">Semua Program Studi</option>` +
+        prodiList.map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join("");
+
+      const negaraList = [...new Set(ALL_ROWS.map((r) => r.negara))].sort((a, b) => {
+        if (a === "Belum Tercatat") return 1;
+        if (b === "Belum Tercatat") return -1;
+        return a.localeCompare(b, "id");
+      });
+      document.getElementById("filterNegara").innerHTML =
+        `<option value="ALL">Semua Negara</option>` +
+        negaraList.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
+    }
+
+    function resetFilters() {
+      document.getElementById("filterTahun").value = "ALL";
+      document.getElementById("filterSemester").value = "ALL";
+      document.getElementById("filterJenjang").value = "ALL";
+      document.getElementById("filterProdi").value = "ALL";
+      document.getElementById("filterNegara").value = "ALL";
+      document.getElementById("searchInput").value = "";
+      SELECTED_KODE = null;
+      renderAll();
+    }
+
+    function pickDosen(kode) {
+      SELECTED_KODE = (SELECTED_KODE === kode) ? null : kode;
+      updateFilterBadge();
+      renderLecturerCards(getFilteredRows(false));
+      renderTable();
+      if (SELECTED_KODE) {
+        document.getElementById("tableSection").scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    }
+
+    function setTableMode(mode) {
+      TABLE_MODE = mode;
+      document.getElementById("btnModeGrouped").classList.toggle("active", mode === "grouped");
+      document.getElementById("btnModeRaw").classList.toggle("active", mode === "raw");
+      if (mode === "raw" && sortState.key === "rombel") {
+        sortState = { key: "periodKey", dir: "desc" };
+      }
+      renderTable();
+    }
+
+    function getFilteredRows(includeSelectedDosen = true) {
+      const fTahun = document.getElementById("filterTahun").value;
+      const fSem = document.getElementById("filterSemester").value;
+      const fJenj = document.getElementById("filterJenjang").value;
+      const fProdi = document.getElementById("filterProdi").value;
+      const fNeg = document.getElementById("filterNegara").value;
+      return ALL_ROWS.filter((r) => {
+        if (fTahun !== "ALL" && String(r.tahun) !== fTahun) return false;
+        if (fSem !== "ALL" && r.semester !== fSem) return false;
+        if (fJenj !== "ALL" && r.jenjang !== fJenj) return false;
+        if (fProdi !== "ALL" && r.prodi !== fProdi) return false;
+        if (fNeg !== "ALL" && r.negara !== fNeg) return false;
+        if (includeSelectedDosen && SELECTED_KODE && r.kode !== SELECTED_KODE) return false;
+        return true;
+      });
+    }
+
+    function getTrendBaseRows() {
+      const fSem = document.getElementById("filterSemester").value;
+      const fJenj = document.getElementById("filterJenjang").value;
+      const fProdi = document.getElementById("filterProdi").value;
+      const fNeg = document.getElementById("filterNegara").value;
+      return ALL_ROWS.filter((r) => {
+        if (fSem !== "ALL" && r.semester !== fSem) return false;
+        if (fJenj !== "ALL" && r.jenjang !== fJenj) return false;
+        if (fProdi !== "ALL" && r.prodi !== fProdi) return false;
+        if (fNeg !== "ALL" && r.negara !== fNeg) return false;
+        return true;
+      });
+    }
+
+    function renderAll() {
+      const fTahun = document.getElementById("filterTahun").value;
+      const rows = getFilteredRows(false);
+      const scopeLabel = fTahun === "ALL" ? `${YEARS[0] || "-"}–${YEARS[YEARS.length - 1] || "-"}` : `Tahun ${fTahun}`;
+      document.querySelectorAll(".badge-scope").forEach((el) => { el.textContent = scopeLabel; });
+
+      // KPI
+      const dosenSet = new Set(rows.map((r) => r.kode));
+      const negaraTercatat = new Set(rows.map((r) => r.negara).filter((n) => n && n !== "Belum Tercatat"));
+      const prodiSet = new Set(rows.map((r) => r.prodi).filter((p) => p && p !== "-"));
+      const prodiS2 = new Set(rows.filter((r) => r.jenjang === "S2").map((r) => r.prodi));
+      const prodiS3 = new Set(rows.filter((r) => r.jenjang === "S3").map((r) => r.prodi));
+      const mkSet = new Set(rows.map((r) => r.mataKuliah.toLowerCase()));
+      let totalSks = 0;
+      let missingSks = 0;
+      rows.forEach((r) => {
+        if (Number.isFinite(r.sks) && r.sks > 0) totalSks += r.sks;
+        else missingSks++;
+      });
+
+      document.getElementById("kpiDosen").textContent = fmtNum(dosenSet.size);
+      document.getElementById("kpiDosenSub").textContent =
+        `${fmtNum(negaraTercatat.size)} negara tercatat` +
+        (rows.some((r) => r.negara === "Belum Tercatat") ? " (+ data lama tanpa negara)" : "");
+
+      document.getElementById("kpiProdi").textContent = fmtNum(prodiSet.size);
+      document.getElementById("kpiProdiSub").textContent = `${fmtNum(prodiS2.size)} prodi S2 • ${fmtNum(prodiS3.size)} prodi S3`;
+
+      document.getElementById("kpiKelas").textContent = fmtNum(rows.length);
+      document.getElementById("kpiKelasSub").textContent = `${fmtNum(mkSet.size)} mata kuliah berbeda`;
+
+      document.getElementById("kpiSks").textContent = fmtNum(totalSks);
+      document.getElementById("kpiSksSub").textContent = missingSks > 0
+        ? `Akumulasi SKS (${missingSks} kelas belum mencantumkan SKS)`
+        : `Rata-rata ${rows.length ? (totalSks / rows.length).toFixed(1).replace(".", ",") : "0"} SKS per kelas`;
+
+      // Validasi jika SELECTED_KODE tidak ada di hasil filter baru
+      if (SELECTED_KODE && !dosenSet.has(SELECTED_KODE)) {
+        SELECTED_KODE = null;
+      }
+      updateFilterBadge();
+
+      renderTrendChart();
+      renderProdiChart(rows);
+      renderNegaraChart(rows);
+      renderLecturerCards(rows);
+      renderTable();
+    }
+
+    function renderTrendChart() {
+      const base = getTrendBaseRows();
+      const fTahun = document.getElementById("filterTahun").value;
+      document.getElementById("badgeTrend").textContent = `${YEARS[0] || "-"}–${YEARS[YEARS.length - 1] || "-"}`;
+
+      const dosenPerYear = YEARS.map((y) => new Set(base.filter((r) => r.tahun === y).map((r) => r.kode)).size);
+      const kelasPerYear = YEARS.map((y) => base.filter((r) => r.tahun === y).length);
+      const barColors = YEARS.map((y) => (fTahun === "ALL" || String(y) === fTahun) ? "rgba(30, 58, 138, 0.82)" : "rgba(148, 163, 184, 0.45)");
+
+      makeChart("chartTrend", {
+        type: "bar",
+        data: {
+          labels: YEARS.map(String),
+          datasets: [
+            {
+              type: "bar",
+              label: "Total Kelas / Rombel",
+              data: kelasPerYear,
+              backgroundColor: barColors,
+              borderRadius: 5,
+              yAxisID: "y"
+            },
+            {
+              type: "line",
+              label: "Jumlah Dosen LN",
+              data: dosenPerYear,
+              borderColor: "#f59e0b",
+              backgroundColor: "#f59e0b",
+              borderWidth: 2.5,
+              pointRadius: 4,
+              tension: 0.25,
+              yAxisID: "y1"
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          plugins: {
+            legend: { position: "bottom" }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              position: "left",
+              title: { display: true, text: "Kelas / Rombel", font: { size: 11 } },
+              ticks: { precision: 0 }
+            },
+            y1: {
+              beginAtZero: true,
+              position: "right",
+              grid: { drawOnChartArea: false },
+              title: { display: true, text: "Dosen LN", font: { size: 11 } },
+              ticks: { precision: 0, stepSize: 1 }
+            }
+          }
+        }
+      });
+    }
+
+    function renderProdiChart(rows) {
+      const counts = new Map();
+      const jenjangMap = new Map();
+      rows.forEach((r) => {
+        counts.set(r.prodi, (counts.get(r.prodi) || 0) + 1);
+        jenjangMap.set(r.prodi, r.jenjang);
+      });
+      const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+      const labels = sorted.map((x) => x[0]);
+      const vals = sorted.map((x) => x[1]);
+      const colors = sorted.map((x) => jenjangMap.get(x[0]) === "S3" ? "#1e3a8a" : "#10b981");
+
+      makeChart("chartProdi", {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [{
+            label: "Jumlah Kelas",
+            data: vals,
+            backgroundColor: colors,
+            borderRadius: 4
+          }]
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: { padding: { right: 32 } },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `${fmtNum(ctx.parsed.x)} kelas/rombel`
+              }
+            }
+          },
+          scales: {
+            x: { beginAtZero: true, grace: "12%", ticks: { precision: 0 } }
+          }
+        },
+        plugins: [barLabelPlugin]
+      });
+    }
+
+    function renderNegaraChart(rows) {
+      const dosenByNeg = new Map();
+      rows.forEach((r) => {
+        if (!dosenByNeg.has(r.negara)) dosenByNeg.set(r.negara, new Set());
+        dosenByNeg.get(r.negara).add(r.kode);
+      });
+      const entries = [...dosenByNeg.entries()]
+        .map(([negara, set]) => ({ negara, count: set.size }))
+        .sort((a, b) => {
+          if (a.negara === "Belum Tercatat") return 1;
+          if (b.negara === "Belum Tercatat") return -1;
+          return b.count - a.count;
+        });
+
+      const colors = entries.map((e, i) => getCountryColor(e.negara, i));
+      makeChart("chartNegara", {
+        type: "doughnut",
+        data: {
+          labels: entries.map((e) => e.negara),
+          datasets: [{
+            data: entries.map((e) => e.count),
+            backgroundColor: colors,
+            borderColor: "#ffffff",
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: "58%",
+          plugins: {
+            legend: { position: "bottom" },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `${ctx.label}: ${fmtNum(ctx.parsed)} dosen`
+              }
+            }
+          }
+        }
+      });
+
+      document.getElementById("negaraList").innerHTML = entries.map((e, i) => `
+        <div class="bg-slate-50 border border-slate-100 rounded-lg px-2.5 py-2 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${colors[i]}"></span>
+            <span class="text-slate-600 truncate">${esc(e.negara)}</span>
+          </div>
+          <span class="font-bold text-slate-800 whitespace-nowrap">${fmtNum(e.count)} dosen</span>
+        </div>
+      `).join("") || `<p class="col-span-2 text-center text-slate-400 py-2">Tidak ada data.</p>`;
+    }
+
+    function renderLecturerCards(rows) {
+      const map = new Map();
+      rows.forEach((r) => {
+        if (!map.has(r.kode)) {
+          map.set(r.kode, {
+            kode: r.kode,
+            nama: r.nama,
+            negara: r.negara,
+            years: new Set(),
+            prodis: new Set(),
+            kelas: 0
+          });
+        }
+        const item = map.get(r.kode);
+        item.years.add(r.tahun);
+        if (r.prodi && r.prodi !== "-") item.prodis.add(r.prodi);
+        item.kelas++;
+      });
+
+      const list = [...map.values()].sort((a, b) => {
+        const maxA = Math.max(...a.years);
+        const maxB = Math.max(...b.years);
+        if (maxB !== maxA) return maxB - maxA;
+        return b.kelas - a.kelas;
+      });
+
+      document.getElementById("btnClearDosenPick").classList.toggle("hidden", !SELECTED_KODE);
+      document.getElementById("lecturerCards").innerHTML = list.map((d) => {
+        const yrs = [...d.years].sort((a, b) => a - b);
+        const spanTxt = yrs.length === 1 ? String(yrs[0]) : `${yrs[0]}–${yrs[yrs.length - 1]}`;
+        const isActive = SELECTED_KODE === d.kode;
+        const negBadge = d.negara === "Belum Tercatat"
+          ? "bg-slate-100 text-slate-500"
+          : "bg-blue-50 text-blue-800 border border-blue-100";
+        return `
+          <button type="button" onclick="pickDosen('${esc(d.kode)}')" class="lecturer-card ${isActive ? "active" : ""} text-left p-3 rounded-xl border border-slate-200 hover:border-blue-300 hover:bg-slate-50 transition">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <p class="font-semibold text-xs text-slate-800 leading-snug">${esc(d.nama)}</p>
+                <p class="font-mono text-[10px] text-slate-400 mt-0.5">Kode: ${esc(d.kode)} &bull; ${esc(spanTxt)}</p>
+              </div>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold whitespace-nowrap ${negBadge}">${esc(d.negara)}</span>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-2">
+              <b>${fmtNum(d.kelas)}</b> kelas &bull; <b>${fmtNum(d.prodis.size)}</b> prodi
+            </p>
+          </button>
+        `;
+      }).join("") || `<p class="col-span-2 text-center text-xs text-slate-400 py-8">Tidak ada dosen yang cocok dengan filter.</p>`;
+    }
+
+    function buildTableDataset() {
+      const filtered = getFilteredRows(true);
+      const q = String(document.getElementById("searchInput").value || "").trim().toLowerCase();
+
+      let rows = [];
+      if (TABLE_MODE === "grouped") {
+        const grp = new Map();
+        filtered.forEach((r) => {
+          const key = [r.thAkademik, r.kode, r.prodi, r.kodeMk, r.mataKuliah.toLowerCase()].join("||");
+          if (!grp.has(key)) {
+            grp.set(key, { ...r, rombel: 1 });
+          } else {
+            const cur = grp.get(key);
+            cur.rombel++;
+            if (cur.sks === null && r.sks !== null) cur.sks = r.sks;
+          }
+        });
+        rows = [...grp.values()];
+      } else {
+        rows = filtered.map((r) => ({ ...r, rombel: 1 }));
+      }
+
+      if (q) {
+        rows = rows.filter((r) => {
+          const hay = [r.thAkademik, r.kode, r.nama, r.negara, r.prodi, r.kodeMk, r.mataKuliah].join(" ").toLowerCase();
+          return hay.includes(q);
+        });
+      }
+
+      const { key, dir } = sortState;
+      const mult = dir === "asc" ? 1 : -1;
+      rows.sort((a, b) => {
+        if (key === "periodKey" || key === "rombel" || key === "sks") {
+          const va = Number(a[key]) || 0;
+          const vb = Number(b[key]) || 0;
+          if (va !== vb) return (va - vb) * mult;
+          return a.nama.localeCompare(b.nama, "id");
+        }
+        return String(a[key] || "").localeCompare(String(b[key] || ""), "id", { numeric: true }) * mult;
+      });
+      return rows;
+    }
+
+    function toggleSort(key) {
+      if (sortState.key === key) {
+        sortState.dir = sortState.dir === "asc" ? "desc" : "asc";
+      } else {
+        sortState.key = key;
+        sortState.dir = (key === "periodKey" || key === "rombel" || key === "sks") ? "desc" : "asc";
+      }
+      renderTable();
+    }
+
+    function sortInd(key) {
+      if (sortState.key !== key) return `<span class="text-slate-400">↕</span>`;
+      return `<span class="text-blue-900">${sortState.dir === "asc" ? "▲" : "▼"}</span>`;
+    }
+
+    function renderTable() {
+      const rawQ = document.getElementById("searchInput").value;
+      const rows = buildTableDataset();
+      const totalKelas = rows.reduce((s, r) => s + (r.rombel || 1), 0);
+
+      document.getElementById("badgeTableInfo").textContent = TABLE_MODE === "grouped" ? "Ringkas per MK" : "Rinci per Baris";
+      document.getElementById("lblCount").textContent = TABLE_MODE === "grouped"
+        ? `Menampilkan ${fmtNum(rows.length)} entri MK (${fmtNum(totalKelas)} total kelas/rombel)`
+        : `Menampilkan ${fmtNum(rows.length)} baris riwayat pengajaran`;
+
+      const thead = document.getElementById("theadLn");
+      thead.innerHTML = `
+        <tr>
+          <th class="px-4 py-3 w-10">#</th>
+          <th class="px-4 py-3 sortable-th whitespace-nowrap" onclick="toggleSort('periodKey')">Th Akademik ${sortInd("periodKey")}</th>
+          <th class="px-4 py-3 sortable-th whitespace-nowrap" onclick="toggleSort('kode')">Kode ${sortInd("kode")}</th>
+          <th class="px-4 py-3 sortable-th" onclick="toggleSort('nama')">Nama Dosen LN ${sortInd("nama")}</th>
+          <th class="px-4 py-3 sortable-th whitespace-nowrap" onclick="toggleSort('negara')">Negara ${sortInd("negara")}</th>
+          <th class="px-4 py-3 sortable-th whitespace-nowrap" onclick="toggleSort('prodi')">Program Studi ${sortInd("prodi")}</th>
+          <th class="px-4 py-3 sortable-th" onclick="toggleSort('mataKuliah')">Mata Kuliah ${sortInd("mataKuliah")}</th>
+          <th class="px-4 py-3 sortable-th whitespace-nowrap text-center" onclick="toggleSort('sks')">SKS ${sortInd("sks")}</th>
+          ${TABLE_MODE === "grouped" ? `<th class="px-4 py-3 sortable-th whitespace-nowrap text-center" onclick="toggleSort('rombel')">Rombel ${sortInd("rombel")}</th>` : ""}
+        </tr>
+      `;
+
+      const tbody = document.getElementById("tbodyLn");
+      tbody.innerHTML = rows.map((r, i) => {
+        const jenjCls = r.jenjang === "S3"
+          ? "bg-blue-50 text-blue-800 border border-blue-200"
+          : r.jenjang === "S2"
+            ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+            : "bg-slate-100 text-slate-600";
+        const negCls = r.negara === "Belum Tercatat"
+          ? "bg-slate-100 text-slate-500"
+          : "bg-sky-50 text-sky-800 border border-sky-200";
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-4 py-2.5 text-slate-400">${i + 1}</td>
+            <td class="px-4 py-2.5 font-medium text-slate-700 whitespace-nowrap">${highlightHtml(r.thAkademik, rawQ)}</td>
+            <td class="px-4 py-2.5 font-mono text-xs text-slate-500 whitespace-nowrap">${highlightHtml(r.kode, rawQ)}</td>
+            <td class="px-4 py-2.5 font-medium text-slate-800">${highlightHtml(r.nama, rawQ)}</td>
+            <td class="px-4 py-2.5 whitespace-nowrap">
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-medium ${negCls}">${highlightHtml(r.negara, rawQ)}</span>
+            </td>
+            <td class="px-4 py-2.5 whitespace-nowrap">
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-medium ${jenjCls}">${highlightHtml(r.prodi, rawQ)}</span>
+            </td>
+            <td class="px-4 py-2.5 text-slate-700">
+              ${r.kodeMk ? `<span class="font-mono text-[10px] text-slate-400 mr-1.5">${highlightHtml(r.kodeMk, rawQ)}</span>` : ""}
+              ${highlightHtml(r.mataKuliah, rawQ)}
+            </td>
+            <td class="px-4 py-2.5 text-center font-semibold text-slate-700">${r.sks !== null ? fmtNum(r.sks) : `<span class="text-slate-300">-</span>`}</td>
+            ${TABLE_MODE === "grouped" ? `
+              <td class="px-4 py-2.5 text-center">
+                <span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold ${r.rombel > 1 ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-600"}">
+                  ${fmtNum(r.rombel)} kelas
+                </span>
+              </td>
+            ` : ""}
+          </tr>
+        `;
+      }).join("") || `<tr><td colspan="${TABLE_MODE === "grouped" ? 9 : 8}" class="px-4 py-8 text-center text-slate-400">Tidak ada data yang cocok dengan filter atau pencarian.</td></tr>`;
+    }
+
+    function csvCell(v) {
+      const s = String(v == null ? "" : v).replace(/\r?\n/g, " ");
+      return `"${s.replace(/"/g, '""')}"`;
+    }
+    function exportCsv() {
+      const rows = buildTableDataset();
+      const headers = ["No", "Th Akademik", "Kode Dosen", "Nama Dosen LN", "Negara", "Program Studi", "Kode MK", "Mata Kuliah", "SKS"];
+      if (TABLE_MODE === "grouped") headers.push("Jumlah Kelas/Rombel");
+
+      const body = rows.map((r, i) => {
+        const arr = [i + 1, r.thAkademik, r.kode, r.nama, r.negara, r.prodi, r.kodeMk || "-", r.mataKuliah, r.sks !== null ? r.sks : "-"];
+        if (TABLE_MODE === "grouped") arr.push(r.rombel);
+        return arr;
+      });
+      const csv = [headers, ...body].map((row) => row.map(csvCell).join(",")).join("\r\n");
+      const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Dosen_Luar_Negeri_SPS_UNNES_${TABLE_MODE}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+  </script>
+</body>
+</html>
