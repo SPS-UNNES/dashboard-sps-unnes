@@ -1,7 +1,7 @@
 /**
  * ============================================================================
  * KONFIGURASI PUSAT & HELPER BERSAMA — DASHBOARD SPS UNNES
- * Semua halaman (index.html, animo.html, persentase.html, dosen.html, dst.) membaca file ini.
+ * Semua halaman (index.html, animo.html, persentase.html, dosen.html, dosen-ln.html, dst.) membaca file ini.
  * ============================================================================
  */
 window.SPS_CONFIG = {
@@ -46,6 +46,14 @@ window.SPS_CONFIG = {
       label: "Dosen Pengampu MK",
       subtitle: "Komposisi jabatan fungsional, status, dan perbandingan tahunan dosen pengampu MK",
       file: "dosen.html",
+      group: "Database Akademik",
+      adminOnly: false
+    },
+    {
+      id: "dosen-ln",
+      label: "Dosen Luar Negeri",
+      subtitle: "Riwayat pengajaran, negara asal, sebaran prodi, dan mata kuliah dosen luar negeri",
+      file: "dosen-ln.html",
       group: "Database Akademik",
       adminOnly: false
     },
