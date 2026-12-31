@@ -47,7 +47,7 @@
           </button>
         </div>
       </div>
-      <!-- FILTER STATUS, JABATAN & YOY -->
+      <!-- FILTER STATUS, JABATAN & PERUBAHAN TAHUNAN -->
       <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 text-xs">
         <span class="text-slate-500 font-semibold mr-1">Filter:</span>
         <select id="filterKet" onchange="renderAll()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-900">
@@ -57,7 +57,7 @@
           <option value="ALL">Semua Jabatan</option>
         </select>
         <select id="filterYoY" onchange="onYoYFilterChange()" class="hidden border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-900">
-          <option value="ALL">Semua Status YoY</option>
+          <option value="ALL" id="optYoYAll">Semua Kondisi Perubahan</option>
           <option value="semua_perubahan" id="optYoYSemuaPerubahan">Semua Perubahan (Baru / Promosi / Dilengkapi / Berubah)</option>
           <option value="perubahan_data">Perubahan Jabatan / Data (Tanpa Baru &amp; Keluar)</option>
           <option value="tetap">Tetap</option>
@@ -163,7 +163,7 @@
         </div>
       </div>
 
-      <!-- PANEL SOROTAN PERUBAHAN YOY -->
+      <!-- PANEL SOROTAN PERUBAHAN TAHUNAN -->
       <div id="diffPanel" class="hidden bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -675,6 +675,7 @@
             Bandingkan ${esc(PREV_YEAR)} vs ${esc(CURR_YEAR)}
           </button>
         `;
+        document.getElementById("optYoYAll").textContent = `Perbandingan ${PREV_YEAR} → ${CURR_YEAR} (Semua)`;
         document.getElementById("optYoYKeluar").textContent = `Tidak Tercatat di ${CURR_YEAR}`;
       }
       wrap.innerHTML = btns;
@@ -873,7 +874,7 @@
       renderJabatanChart(targetYear, currSum, prevSum, isCompare);
       // GRAFIK 2: STATUS DOSEN
       renderStatusChart(targetYear, currSum, prevSum, isCompare);
-      // PANEL SOROTAN PERUBAHAN YOY
+      // PANEL SOROTAN PERUBAHAN TAHUNAN
       renderDiffPanel(showPrevRef);
       // TABEL UTAMA
       renderTable();
@@ -1058,7 +1059,7 @@
     }
 
     // ------------------------------------------------------------------------
-    // PANEL SOROTAN PERUBAHAN YOY
+    // PANEL SOROTAN PERUBAHAN TAHUNAN
     // ------------------------------------------------------------------------
     function toggleDiffPanelBody() {
       diffPanelOpen = !diffPanelOpen;
@@ -1314,7 +1315,7 @@
             <th class="px-4 py-3 sortable-th" onclick="toggleSort('nama')">Nama Dosen ${sortInd("nama")}</th>
             <th class="px-4 py-3 sortable-th whitespace-nowrap" onclick="toggleSort('keterangan')">Status ${sortInd("keterangan")}</th>
             <th class="px-4 py-3 sortable-th whitespace-nowrap" onclick="toggleSort('jabatan')">Jabatan ${sortInd("jabatan")}</th>
-            ${showYoY ? `<th class="px-4 py-3 sortable-th whitespace-nowrap" onclick="toggleSort('statusKey')">Status YoY ${sortInd("statusKey")}</th>` : ""}
+            ${showYoY ? `<th class="px-4 py-3 sortable-th whitespace-nowrap" onclick="toggleSort('statusKey')">Perubahan (vs ${esc(PREV_YEAR)}) ${sortInd("statusKey")}</th>` : ""}
           </tr>
         `;
         tbody.innerHTML = rows.map((r, idx) => `
@@ -1365,7 +1366,7 @@
         filename = `Dosen_Pengampu_MK_SPS_UNNES_${PREV_YEAR}_vs_${CURR_YEAR}.csv`;
       } else {
         headers = ["No", "Kode", "Nama Dosen", "Status", "Jabatan"];
-        if (showYoY) headers.push(`Status YoY (vs ${PREV_YEAR})`);
+        if (showYoY) headers.push(`Perubahan (vs ${PREV_YEAR})`);
         body = rowsData.map((r, i) => {
           const arr = [i + 1, r.kode, r.nama, r.keterangan, labelJab(r.jabatan)];
           if (showYoY) arr.push(r.statusLabel);
