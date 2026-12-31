@@ -58,7 +58,8 @@
         </select>
         <select id="filterYoY" onchange="onYoYFilterChange()" class="hidden border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-900">
           <option value="ALL">Semua Status YoY</option>
-          <option value="semua_perubahan">Semua Perubahan (Promosi / Dilengkapi / Berubah)</option>
+          <option value="semua_perubahan" id="optYoYSemuaPerubahan">Semua Perubahan (Baru / Promosi / Dilengkapi / Berubah)</option>
+          <option value="perubahan_data">Perubahan Jabatan / Data (Tanpa Baru &amp; Keluar)</option>
           <option value="tetap">Tetap</option>
           <option value="baru">Baru di Tahun Terbaru</option>
           <option value="promosi">Promosi Jabatan</option>
@@ -739,6 +740,9 @@
       document.getElementById("filterActiveBadge").classList.toggle("hidden", !isFiltered);
       document.getElementById("filterYoY").classList.toggle("hidden", !showYoYFilter);
       document.getElementById("optYoYKeluar").classList.toggle("hidden", ACTIVE_MODE !== "COMPARE");
+      document.getElementById("optYoYSemuaPerubahan").textContent = ACTIVE_MODE === "COMPARE"
+        ? "Semua Perubahan (Baru / Promosi / Dilengkapi / Berubah / Keluar)"
+        : "Semua Perubahan (Baru / Promosi / Dilengkapi / Berubah)";
     }
 
     function onYoYFilterChange() {
@@ -761,6 +765,9 @@
     function matchesYoY(statusKey, fYoY) {
       if (fYoY === "ALL") return true;
       if (fYoY === "semua_perubahan") {
+        return statusKey === "baru" || statusKey === "promosi" || statusKey === "dilengkapi" || statusKey === "berubah" || statusKey === "keluar";
+      }
+      if (fYoY === "perubahan_data") {
         return statusKey === "promosi" || statusKey === "dilengkapi" || statusKey === "berubah";
       }
       return statusKey === fYoY;
@@ -1077,7 +1084,7 @@
           renderAll();
         }
       } else {
-        document.getElementById("filterYoY").value = "semua_perubahan";
+        document.getElementById("filterYoY").value = "perubahan_data";
         setMode("COMPARE");
       }
       document.getElementById("tableSection").scrollIntoView({ behavior: "smooth", block: "start" });
